@@ -140,6 +140,16 @@ class Settings(BaseSettings):
     # ist Sweet-Spot: 131k ctx, Tool-Use, Visual, $0.10/$0.31 per M.
     ovh_model: str = "Mistral-Small-3.2-24B-Instruct-2506"
 
+    # ── Ollama (kringer, local-first tier) ──────────────────────────────────
+    # Local Ollama on battlecat serving the local/classify/draft aliases. No
+    # API key (local socket). Embeddings NEVER route here (G-EMBED-OVH) — there
+    # is deliberately no ollama_embedding_model. Timeout is generous because a
+    # 14B model on a 12 GB GPU is slower than a cloud endpoint under first-token
+    # load (cold model load + longer draft generations).
+    ollama_base_url: str = "http://127.0.0.1:11434/v1"
+    ollama_default_model: str = "qwen3:14b"
+    ollama_timeout_seconds: int = 300
+
     # ── Custom OpenAI-compatible providers (Baseten, Groq, Together, …) ──────
     # Register any number of additional OpenAI-API-compatible backends without a
     # code change. JSON object keyed by provider name; each value carries
@@ -222,10 +232,22 @@ class Settings(BaseSettings):
     model_alias_medium: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_low: str = "ovh/Mistral-7B-Instruct-v0.3"
 
+    # Local-first tier (persona-forge, Runbook §2): local/classify/draft run on
+    # kringer (Ollama) so the bulk classification/tagging/drafting workload stays
+    # local and free. The escalation cascade local→chat→reason lives in the
+    # persona-forge consumer, not here — the proxy just routes the alias.
+    #   local    → generic local default (qwen3:14b)
+    #   classify → local tagging/JSON (qwen3:14b, gemma3:12b is the eval rival)
+    #   draft    → local first-draft generation (qwen3:14b)
+    model_alias_local: str = "ollama/qwen3:14b"
+    model_alias_draft: str = "ollama/qwen3:14b"
+
     # Task aliases (task-based): classify|extract|compose|chat|reason|report|ocr|vision.
     # Each task maps to the model best suited for it: small/cheap for
     # classification, larger/stronger for reasoning and report generation.
-    model_alias_classify: str = "ovh/Mistral-7B-Instruct-v0.3"
+    # classify moved to the local tier (kringer) — cheap local tagging is the
+    # whole point of the local-first cascade; it escalates to chat on schema fail.
+    model_alias_classify: str = "ollama/qwen3:14b"
     model_alias_extract: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_compose: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_chat: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
@@ -279,6 +301,9 @@ class Settings(BaseSettings):
             "high": self.model_alias_high,
             "medium": self.model_alias_medium,
             "low": self.model_alias_low,
+            # Local-first tier (kringer / Ollama)
+            "local": self.model_alias_local,
+            "draft": self.model_alias_draft,
             # Task aliases (task-based)
             "classify": self.model_alias_classify,
             "extract": self.model_alias_extract,
@@ -369,7 +394,12 @@ class Settings(BaseSettings):
 
     # Per-task fallback chains (graceful degradation). Each ``fallback_providers_*``
     # is ENV-overridable, e.g. to add a local stub provider for dev tests.
-    fallback_providers_classify: str = "ovh"
+    # Local-first tier: kringer primary, OVH as graceful fallback if Ollama is
+    # down (mirrors the Runbook §2 escalation local→chat at the transport level;
+    # semantic schema-fail escalation is the persona-forge consumer's job).
+    fallback_providers_local: str = "ollama,ovh"
+    fallback_providers_draft: str = "ollama,ovh"
+    fallback_providers_classify: str = "ollama,ovh"
     fallback_providers_extract: str = "ovh"
     fallback_providers_compose: str = "ovh"
     fallback_providers_chat: str = "ovh"
@@ -579,6 +609,8 @@ class Settings(BaseSettings):
             "high": self.fallback_providers_high,
             "medium": self.fallback_providers_medium,
             "low": self.fallback_providers_low,
+            "local": self.fallback_providers_local,
+            "draft": self.fallback_providers_draft,
             "classify": self.fallback_providers_classify,
             "extract": self.fallback_providers_extract,
             "compose": self.fallback_providers_compose,

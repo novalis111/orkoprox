@@ -9,17 +9,35 @@ from app.providers.capability_matrix import (
 
 
 def test_default_capability_matrix_includes_eu_providers() -> None:
-    """EU-only provider set: OVH (default) + Mistral-LP (premium reports) + stub.
+    """EU/local provider set: OVH (default) + Mistral-LP (premium reports) +
+    Ollama (local-first tier) + stub.
 
     Mistral-LP is allowed as a premium provider (EU-DC Paris, GDPR-compliant,
     production tier without training opt-in). Consumers address it via
     `report_premium` / `report_structure` aliases, NOT as the default provider.
+
+    Ollama (kringer) runs locally on battlecat — the strongest data-sovereignty
+    posture of all (nothing leaves the host). It serves the local/classify/draft
+    tier and NEVER embeddings (G-EMBED-OVH).
     """
     assert set(DEFAULT_PROVIDER_CAPABILITY_MATRIX.keys()) == {
         "ovh",
         "mistral_lp",
+        "ollama",
         "stub",
     }
+
+
+def test_ollama_provider_capability_matrix() -> None:
+    """kringer (local Ollama): full chat capabilities, vision off, response_format on."""
+    ollama = DEFAULT_PROVIDER_CAPABILITY_MATRIX["ollama"]
+    assert ollama.verification_level == "live_verified"
+    assert ollama.capabilities.supports_stream is True
+    assert ollama.capabilities.supports_tools is True
+    assert ollama.capabilities.supports_response_format is True
+    # Vision deliberately off — live models run text-only for the hot path.
+    assert ollama.capabilities.supports_vision is False
+    assert "G-EMBED-OVH" in ollama.notes
 
 
 def test_stub_provider_is_not_implemented() -> None:

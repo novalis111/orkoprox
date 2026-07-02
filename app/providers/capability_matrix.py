@@ -48,6 +48,25 @@ DEFAULT_PROVIDER_CAPABILITY_MATRIX: dict[str, ProviderCapabilityProfile] = {
             "Premium provider, production tier. No training opt-in on client data."
         ),
     ),
+    "ollama": ProviderCapabilityProfile(
+        provider="ollama",
+        capabilities=ProviderCapabilities(
+            supports_stream=True,
+            supports_tools=True,
+            supports_parallel_tool_calls=True,
+            # Ollama's OpenAI-compat layer honours response_format json_schema —
+            # this is exactly the local-tier's classify/JSON hot path.
+            supports_response_format=True,
+            # Live models (qwen3:14b, gemma3:12b) run text-only for load; vision
+            # stays off so image requests never route to the local tier.
+            supports_vision=False,
+        ),
+        verification_level="live_verified",
+        notes=(
+            "kringer — local Ollama on battlecat (127.0.0.1:11434), OpenAI-compat "
+            "/v1 surface. No auth. NEVER embeddings (G-EMBED-OVH)."
+        ),
+    ),
     "stub": ProviderCapabilityProfile(
         provider="stub",
         capabilities=ProviderCapabilities(

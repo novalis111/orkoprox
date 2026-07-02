@@ -24,6 +24,7 @@ from app.providers.capability_matrix import (
     model_supports_vision,
     resolve_provider_capability_profile,
 )
+from app.providers.ollama import OllamaProvider
 from app.providers.openai_compatible import OpenAICompatibleProvider
 from app.providers.reranker import RerankerProvider
 from app.providers.stub import StubProvider
@@ -37,6 +38,9 @@ PROVIDER_ALIASES = {
     "mistral_lp": "mistral_lp",
     "mistral_la_plateforme": "mistral_lp",
     "reranker": "reranker",
+    # kringer — local Ollama on battlecat (persona-forge local-first tier).
+    "ollama": "ollama",
+    "kringer": "ollama",
     "stub": "stub",
 }
 
@@ -145,6 +149,17 @@ class ProviderRegistry:
                 model=self.settings.reranker_model,
                 timeout_s=self.settings.reranker_timeout_s,
             )
+        if name == "ollama":
+            # kringer — local Ollama (127.0.0.1:11434) serving the local-first
+            # tier (local/classify/draft). OpenAI-compatible chat surface, no
+            # API key, and NEVER embeddings (G-EMBED-OVH — enforced both here,
+            # via the empty embedding default below, and in OllamaProvider).
+            return OllamaProvider(
+                name="ollama",
+                base_url=self.settings.ollama_base_url,
+                default_model=self.settings.ollama_default_model,
+                timeout_s=self.settings.ollama_timeout_seconds,
+            )
         # Custom OpenAI-compatible providers (Baseten, Groq, Together, …)
         # registered via CUSTOM_PROVIDERS. Any OpenAI-API-shaped backend works
         # without a code change.
@@ -181,6 +196,9 @@ class ProviderRegistry:
         "high",
         "medium",
         "low",
+        # Local-first tier (persona-forge): local/classify/draft → Ollama.
+        "local",
+        "draft",
         "classify",
         "extract",
         "compose",
@@ -307,6 +325,15 @@ class ProviderRegistry:
             if is_embedding or is_vision:
                 return ""
             return self.settings.mistral_lp_default_model
+        if provider_name == "ollama":
+            # kringer serves chat only. Returning "" for is_embedding is the
+            # load-bearing G-EMBED-OVH guard: the embedding route filters out
+            # any provider whose embedding default is empty, so Ollama can
+            # never be picked for /v1/embeddings even if it were listed.
+            # Vision is likewise empty — the two live models run text-only.
+            if is_embedding or is_vision:
+                return ""
+            return self.settings.ollama_default_model
         return ""
 
     @staticmethod
@@ -946,9 +973,13 @@ class ProviderRegistry:
         )
 
     # Providers that have dedicated embedding models configured.
-    # OVH is primary, ollama is fallback. No US-based embedding providers
-    # are included (EU AI Act compliance). Local dev overrides via ENV.
-    _EMBEDDING_PROVIDERS: tuple[str, ...] = ("ovh", "ollama")
+    # OVH only — embeddings are a hard Doktrin (G-EMBED-OVH): they run on OVH
+    # upstream so the vector space stays consistent platform-wide and never on
+    # a local model. Ollama is deliberately NOT here; even if it were, its
+    # empty is_embedding default (_default_model_for_provider) plus the hard
+    # refusal in OllamaProvider.embeddings() would keep it out of the chain.
+    # No US-based embedding providers (EU AI Act compliance).
+    _EMBEDDING_PROVIDERS: tuple[str, ...] = ("ovh",)
 
     async def embeddings(
         self,
