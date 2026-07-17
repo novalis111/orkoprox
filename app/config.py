@@ -226,11 +226,13 @@ class Settings(BaseSettings):
 
     # Tier aliases (quality-based): xhigh|high|medium|low.
     # Mistral-Small-24B is the sweet spot for tool-use + vision; Llama-3.3-70B
-    # for premium quality on complex plans; Mistral-7B as the cheap-fast tier.
+    # for premium quality on complex plans; Mistral-Nemo as the cheap-fast tier
+    # (benchmark 2026-07-17: classify 90% vs 70%, p50 1.0s vs 7.2s vs Mistral-7B
+    # at ~equal cost — orko/registry/llm_model_benchmarks.jsonl).
     model_alias_xhigh: str = "ovh/Meta-Llama-3_3-70B-Instruct"
     model_alias_high: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_medium: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
-    model_alias_low: str = "ovh/Mistral-7B-Instruct-v0.3"
+    model_alias_low: str = "ovh/Mistral-Nemo-Instruct-2407"
 
     # Local-first tier (persona-forge, Runbook §2): local/classify/draft run on
     # kringer (Ollama) so the bulk classification/tagging/drafting workload stays
