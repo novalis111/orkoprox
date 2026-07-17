@@ -60,6 +60,56 @@ OPENAI_COMPAT_MODEL_ALIASES = {
 }
 
 
+# Substring-Marker, die ein Modell als Reasoning-/Thinking-Modell ausweisen.
+# Reasoning-Modelle verbrauchen Denk-Tokens VOR der eigentlichen Antwort aus
+# DEMSELBEN max_tokens-Budget. Ist das Budget knapp, frisst das Reasoning es auf
+# und der finale (JSON-)Body kommt leer (`{}`) oder abgeschnitten zurueck.
+# Deshalb hebt `_apply_model_policy` fuer diese Modelle max_tokens auf einen
+# konfigurierbaren Floor (settings.reasoning_min_tokens) an.
+#
+# NO LEGACY: bewusst KEINE Apriel-Logik — der tote tc-llm-proxy hatte den
+# invertierten Fehler (nur Apriel grosses Budget, gpt-oss auf 30000 GEKAPPT).
+# Hier wird NUR angehoben, nie gekappt.
+#
+# Matching ist case-insensitiv gegen den Modell- ODER `provider/model`-String.
+_REASONING_MODEL_MARKERS: tuple[str, ...] = (
+    "gpt-oss",          # gpt-oss-120b (reason), gpt-oss-20b (reason_lite)
+    "o1",               # OpenAI o1
+    "o3",               # OpenAI o3
+    "o4",               # OpenAI o4
+    "r1",               # DeepSeek-R1 & Derivate
+    "deepseek-r",       # DeepSeek-R1 explizit
+    "qwq",              # Qwen QwQ Reasoner
+    "thinker",          # generischer Thinking-Marker
+    "thinking",         # GLM preserved-thinking, Qwen3 <think>-Modelle
+    "reason",           # Modelle die "reason" im Namen tragen
+)
+
+# Modelle, die den Marker faelschlich enthalten, aber KEIN Reasoning machen —
+# Praezisions-Ausnahmen gegen False-Positives. Aktuell leer; als Hebel gepflegt,
+# falls je ein Nicht-Reasoning-Modell einen Marker-Substring traegt.
+_REASONING_MODEL_EXCEPTIONS: frozenset[str] = frozenset()
+
+
+def is_reasoning_model(model_name: str | None) -> bool:
+    """True, wenn `model_name` ein Reasoning-/Thinking-Modell bezeichnet.
+
+    Zentrale, wiederverwendbare Erkennung — es gibt (bewusst) genau EINE
+    Quelle dieser Wahrheit im Repo. Matcht case-insensitiv gegen den
+    Modellnamen ODER den `provider/model`-String (der `provider/`-Prefix
+    wird toleriert, weil `_apply_model_policy` das aufgeloeste Ziel sieht).
+    """
+    if not model_name:
+        return False
+    lowered = model_name.strip().lower()
+    if lowered in _REASONING_MODEL_EXCEPTIONS:
+        return False
+    # provider/model → nur der Modell-Teil ist relevant fuer die Marker-Suche,
+    # aber wir pruefen den ganzen String, damit z.B. "ovh/gpt-oss-120b" matcht.
+    return any(marker in lowered for marker in _REASONING_MODEL_MARKERS)
+
+
+
 @dataclass
 class _ProviderState:
     cooldown_until: float = 0.0
@@ -490,11 +540,34 @@ class ProviderRegistry:
         Health-Probe-Bypass bleibt als Marker (für Logging/Telemetrie),
         aber ohne Verhaltens-Override — OVH liefert auf max_tokens=5
         sofort zurück.
+
+        EINZIGER Override: Reasoning-Model-Token-Floor. Reasoning-Modelle
+        (gpt-oss-120b/-20b, o1/o3/o4, r1, GLM/Qwen preserved-thinking, …)
+        verbrauchen Denk-Tokens VOR der Antwort aus DEMSELBEN max_tokens-Budget.
+        Ist der Client-Wert zu knapp, frisst das Reasoning das Budget auf und
+        der finale (JSON-)Body kommt leer/abgeschnitten zurueck. Deshalb heben
+        wir max_tokens hier auf max(client_wert, settings.reasoning_min_tokens)
+        an — nur ANHEBEN, nie kappen (NO LEGACY / kein Apriel-Cap). Health-Probes
+        sind ausgenommen (max_tokens=5 soll billig bleiben). Nicht-Reasoning-
+        Modelle bleiben unveraendert durchgereicht.
         """
         policy: dict[str, Any] = {}
-        if ctx is not None and getattr(ctx, "is_health_probe", False):
+        is_health_probe = ctx is not None and getattr(ctx, "is_health_probe", False)
+        if is_health_probe:
             policy["health_probe_bypass"] = True
-        return dict(payload), policy
+
+        adjusted = dict(payload)
+        if not is_health_probe and is_reasoning_model(model_name):
+            floor = int(self.settings.reasoning_min_tokens)
+            if floor > 0:
+                client_value = adjusted.get("max_tokens")
+                current = int(client_value) if isinstance(client_value, int) else 0
+                if current < floor:
+                    adjusted["max_tokens"] = floor
+                    policy["reasoning_floor_applied"] = True
+                    policy["reasoning_floor_from"] = client_value
+                    policy["reasoning_floor_to"] = floor
+        return adjusted, policy
 
     @staticmethod
     def _lift_reasoning_to_content(data: dict[str, Any]) -> bool:
@@ -568,6 +641,22 @@ class ProviderRegistry:
         if isinstance(tool_calls, list) and tool_calls:
             return False
         return content is None or (isinstance(content, str) and not content.strip())
+
+    @staticmethod
+    def _finish_reason_of(data: dict[str, Any]) -> str | None:
+        """`finish_reason` der ersten Choice, oder None wenn nicht ermittelbar.
+
+        `length` bedeutet: der Upstream hat am max_tokens-Budget abgeschnitten.
+        Bei Reasoning-Modellen ist das das Symptom des Root-Cause (Denk-Tokens
+        haben das Budget aufgefressen) — der Aufrufer macht das sichtbar, statt
+        ein leeres/abgeschnittenes `{}` still durchzureichen.
+        """
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices:
+            return None
+        first = choices[0] if isinstance(choices[0], dict) else {}
+        reason = first.get("finish_reason")
+        return reason if isinstance(reason, str) else None
 
     def _cooldown_seconds_for(self, scope: str, exc: ProviderError | None) -> int:
         """Differentiated cooldown per scope and error type.
@@ -843,6 +932,29 @@ class ProviderRegistry:
                         raw_model=raw_model,
                         candidate_provider=candidate,
                         candidate_model=attempt_model,
+                    )
+                # finish_reason=length trotz Floor → strukturiert sichtbar machen.
+                # NICHT still ein abgeschnittenes/leeres `{}` durchreichen: der
+                # Consumer soll (via Log/Metrik) sehen, dass das Budget selbst mit
+                # dem Reasoning-Floor nicht reichte — Hebel fuer Budget-Tuning ODER
+                # niedrigeres reasoning_effort (NICHT blinder Retry, NICHT
+                # Modellwechsel).
+                if self._finish_reason_of(data) == "length":
+                    log_event(
+                        logger,
+                        "route_finish_length",
+                        request_id=ctx.request_id,
+                        stream=False,
+                        raw_model=raw_model,
+                        resolved_provider=provider_name,
+                        resolved_model=resolved_model,
+                        candidate_provider=candidate,
+                        candidate_model=attempt_model,
+                        is_reasoning_model=is_reasoning_model(attempt_model),
+                        max_tokens=attempt_payload.get("max_tokens"),
+                        reasoning_floor_applied=bool(
+                            attempt_policy.get("reasoning_floor_applied")
+                        ),
                     )
                 # Guard: treat null/empty content as provider failure → trigger fallback.
                 # Mancher Provider liefert HTTP 200 + content=null (z.B. bei zu kleinen max_tokens).

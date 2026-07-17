@@ -268,6 +268,18 @@ class Settings(BaseSettings):
     model_alias_long_context: str = "ovh/Qwen3.5-9B"
     model_alias_reason_mid: str = "ovh/Qwen3-32B"
 
+    # Reasoning-Model-Token-Floor (systemischer Fix, lunadeva-Live-Incident):
+    # Reasoning-Modelle (gpt-oss-120b/-20b, o1/o3/o4, r1, GLM/Qwen preserved-
+    # thinking) verbrauchen Denk-Tokens VOR der Antwort aus DEMSELBEN
+    # max_tokens-Budget. Ist der Client-Wert zu knapp, frisst das Reasoning es
+    # auf → finaler (JSON-)Body kommt leer (`{}`) oder abgeschnitten zurueck.
+    # Der Router hebt max_tokens fuer Reasoning-Modelle auf
+    # max(client_wert, reasoning_min_tokens) an — nur ANHEBEN, nie kappen.
+    # Live-Beleg: max_tokens=1400 → ~3/11 leer; max_tokens=16000 → 0/12 leer.
+    # 8000 ist der doktrinierte Floor (REASONING_MODEL_PROMPTING.md). Env-Override
+    # via REASONING_MIN_TOKENS; 0 deaktiviert den Floor komplett.
+    reasoning_min_tokens: int = 8000
+
     # Vision/OCR: Mistral-Small-3.2-24B (multimodal, 131k ctx, $0.10/$0.31).
     # Premium-Vision (vision_x): Qwen2.5-VL-72B (32k ctx, $1.01 sym., teuerstes
     # OVH-Modell — explizit anfordern, kein Default).

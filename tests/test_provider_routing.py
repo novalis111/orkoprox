@@ -7,9 +7,13 @@ from app.providers.router import ProviderRegistry
 
 
 def test_model_policy_passes_payload_through_unchanged() -> None:
-    """No max_tokens override — OVH respects client-provided max_tokens natively.
+    """Non-Reasoning-Modell (Mistral): kein max_tokens-Override.
 
-    Policy is effectively a pass-through except for the health-probe bypass marker.
+    OVH respects client-provided max_tokens natively for non-reasoning models.
+    Policy is a pass-through except for the health-probe bypass marker and the
+    reasoning-model token floor (see tests/test_reasoning_token_floor.py) —
+    neither applies here since "Mistral-Small-3.2-24B-Instruct-2506" is not a
+    reasoning model.
     """
     settings = Settings(proxy_api_keys="")
     registry = ProviderRegistry(settings)
@@ -26,7 +30,8 @@ def test_model_policy_passes_payload_through_unchanged() -> None:
     )
 
     # Alle Werte unverändert durchgereicht (kein Apriel-Forcing,
-    # kein max_tokens-Floor, kein response_format-Override).
+    # kein max_tokens-Floor fuer Non-Reasoning-Modelle, kein
+    # response_format-Override).
     assert adjusted["temperature"] == 0.1
     assert adjusted["max_tokens"] == 256
     assert adjusted["response_format"] == {"type": "json_schema", "schema": {"type": "object"}}
@@ -35,7 +40,12 @@ def test_model_policy_passes_payload_through_unchanged() -> None:
 
 
 def test_model_policy_emits_health_probe_marker() -> None:
-    """Health-Probes werden noch markiert (für Telemetrie), aber ohne Verhaltens-Override."""
+    """Health-Probes werden noch markiert (für Telemetrie), aber ohne Verhaltens-Override.
+
+    Auch fuer Reasoning-Modelle ausgenommen — siehe
+    tests/test_reasoning_token_floor.py::test_reasoning_floor_skips_health_probe.
+    Hier: Mistral (Non-Reasoning) + health_probe, bleibt bei max_tokens=5.
+    """
 
     settings = Settings(proxy_api_keys="")
     registry = ProviderRegistry(settings)
