@@ -91,6 +91,7 @@ The `model` field accepts both raw provider model names and **tier/task aliases*
 - **Cost tracking** — EUR/USD cost attribution per request and per key. Quota-status headers (`X-Orkoprox-Quota-Status: ok|warn|critical|exceeded`) on every response.
 - **Content moderation guard** — pluggable pre/post filter (fail-open configurable). Built for EU AI Act compliance.
 - **Provider quirk repair** — handles `reasoning→content` lifting, empty-content edge cases, and configurable retry/backoff so your code doesn't need to.
+- **Reasoning-model token floor** — thinking models (gpt-oss, o-series, r1, large Qwen MoE) spend tokens *reasoning* before they answer, from the same `max_tokens` budget. Too small a budget and they get cut off mid-thought, returning empty or truncated content. orkoprox raises `max_tokens` to a per-model floor for recognized reasoning models (generous headroom, never capping a larger client value), so a thinking model always has room to finish. Configurable via `REASONING_MIN_TOKENS`.
 - **Prometheus `/metrics`** — latency histograms, token counts, error rates, quota hits. Drop it into any existing monitoring stack.
 - **Health probes** — `/health`, `/ready`, `/v1/healthz` (deep health check with backend connectivity).
 - **Optional Telegram alerter** — notifies you when a backend goes down or latency spikes. Zero config if you don't want it.
@@ -140,7 +141,7 @@ With `ADMIN_API_KEYS` set, open **`/admin`** in a browser for the built-in dashb
 
 Clients send a `model` value. orkoprox resolves it through three layers:
 
-1. **Exact match** — if `model` matches a known provider model name, it routes directly.
+1. **Exact match / provider passthrough** — a prefixed raw model name (e.g. `ovh/Qwen3.5-397B-A17B`) is forwarded verbatim to that provider, even if it isn't in your alias map. Just like OpenAI/OpenRouter: name any model your provider serves and orkoprox routes it (metering falls back to a neutral weight when the price isn't yet known). A bare name that matches no alias resolves against your configured provider rather than being silently downgraded.
 2. **Task alias** — human-readable task names like `chat`, `reason`, `vision`, `embed`, `voice`. Each maps to a provider/model configured via `MODEL_ALIAS_*` env vars.
 3. **Tier alias** — quality tiers `xhigh`, `high`, `medium`, `low` for when you want quality-based routing without naming specific models.
 
