@@ -99,21 +99,28 @@ _REASONING_MODEL_EXCEPTIONS: frozenset[str] = frozenset()
 # der globale Default (settings.reasoning_min_tokens=8000) reicht fuer
 # gpt-oss-120b/-20b nachweislich (Live-Beleg in config.py-Kommentar), aber
 # NICHT fuer die grossen Qwen-MoE-Reasoner. Live-Vergleich OVH direkt,
-# Qwen3.5-397B-A17B: max_tokens=2500 → finish_reason=length, content_len=0,
-# reasoning_len=8460 (mitten im Denken abgeschnitten, NIE zur finalen Antwort
-# gekommen); max_tokens=12000 → finish_reason=stop, content_len=500 (saubere
-# Antwort), reasoning_len=12950. Qwen3.5/3.6 brauchen also ~13000 Tokens zum
-# Fertigdenken — 8000 reicht strukturell nicht.
+# Qwen3.5-397B-A17B: max_tokens=2500 → finish_reason=length, content_len=0
+# (mitten im Denken abgeschnitten, NIE zur finalen Antwort gekommen);
+# max_tokens=12000 → finish_reason=stop, content_len=500 (saubere Antwort).
 #
-# Statt den globalen Default fuer ALLE Reasoning-Modelle pauschal anzuheben
-# (unnoetiges Budget/Kosten fuer gpt-oss & Co., die mit 8000 auskommen),
-# heben wir NUR fuer die betroffenen Marker gezielt auf 16000 an (13000
-# real gemessen + Sicherheitsmarge). Matching analog zu
-# _REASONING_MODEL_MARKERS: erster passender Marker gewinnt, Reihenfolge
-# ist hier daher nicht relevant (aktuell disjunkt zu den anderen Markern).
+# HEADROOM-FIRST (Owner-Doktrin 2026-07-19): NICHT den knapp gemessenen
+# Minimalwert setzen, sondern grosszuegigen Headroom — sonst gibt es bei
+# langen/komplexen Traeumen (LunaDeva-Klasse) den naechsten Knall. Hub-
+# Benchmark Qwen3.5-397B (4 Input-Laengen 48–330 Tok + Stress-Prompt temp 0.9):
+#   Input-Laenge korreliert NICHT positiv mit Reasoning-Verbrauch — kurze,
+#   unterbestimmte Prompts gruebeln am meisten (Draft-Iterationen). Peak ueber
+#   alle Faelle: ~6000 completion_tokens (reasoning+content zusammen). Alle mit
+#   finish_reason=stop bei genug Budget. Kontextfenster 262144 → Headroom ist
+#   praktisch gratis (Budget zaehlt nur bei tatsaechlichem Verbrauch).
+# Daher: fixer, GROSSZUEGIGER absoluter Headroom (24000 = ~4× gemessener Peak),
+# statt input-proportionaler Formel (Korrelation zu schwach, waere Scheinpraezision).
+# Der Wert liegt weit unter jedem Modell-Kontextfenster; OVH kappt intern am
+# echten Modell-Cap, falls je noetig. Bei kuenftigen groesseren Reasonern
+# hier den Marker + Headroom ergaenzen (Benchmark-Beleg im Kommentar).
+# Matching analog zu _REASONING_MODEL_MARKERS: erster passender Marker gewinnt.
 _REASONING_MODEL_HIGH_FLOOR: Final[dict[str, int]] = {
-    "qwen3.5": 16000,
-    "qwen3.6": 16000,
+    "qwen3.5": 24000,
+    "qwen3.6": 24000,
 }
 
 

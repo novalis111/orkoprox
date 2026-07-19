@@ -156,10 +156,11 @@ def test_qwen36_family_is_reasoning_model():
 
 def test_reasoning_floor_applies_to_bare_passthrough_qwen35():
     """End-to-End: bare Qwen3.5-Modell mit knappem max_tokens bekommt den
-    MODELL-SPEZIFISCHEN (hoeheren) Reasoning-Floor von 16000, nicht den
-    globalen Default von 8000 — Hub-Root-Cause 2026-07-19: 8000 reicht
-    empirisch NICHT zum Fertigdenken (Live-Beleg OVH direkt: Qwen3.5-397B
-    schneidet bei max_tokens=2500 mitten im Denken ab, braucht ~13000)."""
+    MODELL-SPEZIFISCHEN Headroom-Floor von 24000, nicht den globalen Default
+    von 8000 — Hub-Root-Cause 2026-07-19: 8000 reicht empirisch NICHT zum
+    Fertigdenken (Live-Beleg OVH direkt: Qwen3.5-397B schneidet bei
+    max_tokens=2500 mitten im Denken ab). Headroom-First (Owner-Doktrin):
+    24000 = ~4× gemessener Peak, damit lange/komplexe Traeume nicht anschlagen."""
     s = _settings()
     registry = ProviderRegistry(settings=s)
     payload = {
@@ -168,9 +169,9 @@ def test_reasoning_floor_applies_to_bare_passthrough_qwen35():
         "messages": [{"role": "user", "content": "Hello"}],
     }
     adjusted, policy = registry._apply_model_policy("Qwen3.5-397B-A17B", payload)
-    assert adjusted["max_tokens"] == 16000
+    assert adjusted["max_tokens"] == 24000
     assert policy["reasoning_floor_applied"] is True
-    assert policy["reasoning_floor_to"] == 16000
+    assert policy["reasoning_floor_to"] == 24000
 
 
 def test_reasoning_floor_applies_to_bare_passthrough_qwen36():
@@ -182,22 +183,23 @@ def test_reasoning_floor_applies_to_bare_passthrough_qwen36():
         "messages": [{"role": "user", "content": "Hello"}],
     }
     adjusted, policy = registry._apply_model_policy("Qwen3.6-27B", payload)
-    assert adjusted["max_tokens"] == 16000
+    assert adjusted["max_tokens"] == 24000
     assert policy["reasoning_floor_applied"] is True
 
 
 def test_reasoning_floor_does_not_cap_client_value_above_high_floor():
-    """Client sendet bereits 20000 → Floor hebt NICHT ab (nur anheben, nie
-    kappen), auch beim modell-spezifischen Floor."""
+    """Client sendet bereits 30000 (ueber dem 24000-Headroom-Floor) → Floor
+    hebt NICHT ab (nur anheben, nie kappen), auch beim modell-spezifischen
+    Floor."""
     s = _settings()
     registry = ProviderRegistry(settings=s)
     payload = {
         "model": "Qwen3.5-397B-A17B",
-        "max_tokens": 20000,
+        "max_tokens": 30000,
         "messages": [{"role": "user", "content": "Hello"}],
     }
     adjusted, policy = registry._apply_model_policy("Qwen3.5-397B-A17B", payload)
-    assert adjusted["max_tokens"] == 20000
+    assert adjusted["max_tokens"] == 30000
     assert "reasoning_floor_applied" not in policy
 
 
@@ -222,14 +224,14 @@ def test_gpt_oss_keeps_default_floor_not_high_floor():
 def test_reasoning_token_floor_qwen35_raises_above_default():
     from app.providers.router import reasoning_token_floor
 
-    assert reasoning_token_floor("Qwen3.5-397B-A17B", 8000) == 16000
-    assert reasoning_token_floor("ovh/Qwen3.5-397B-A17B", 8000) == 16000
+    assert reasoning_token_floor("Qwen3.5-397B-A17B", 8000) == 24000
+    assert reasoning_token_floor("ovh/Qwen3.5-397B-A17B", 8000) == 24000
 
 
 def test_reasoning_token_floor_qwen36_raises_above_default():
     from app.providers.router import reasoning_token_floor
 
-    assert reasoning_token_floor("Qwen3.6-27B", 8000) == 16000
+    assert reasoning_token_floor("Qwen3.6-27B", 8000) == 24000
 
 
 def test_reasoning_token_floor_non_qwen_keeps_default():
@@ -241,10 +243,10 @@ def test_reasoning_token_floor_non_qwen_keeps_default():
 
 def test_reasoning_token_floor_respects_higher_custom_default():
     """Wenn der globale Default schon ueber dem High-Floor liegt (z.B. Env-
-    Override auf 20000), gewinnt der hoehere Wert — nur ANHEBEN, nie kappen."""
+    Override auf 30000), gewinnt der hoehere Wert — nur ANHEBEN, nie kappen."""
     from app.providers.router import reasoning_token_floor
 
-    assert reasoning_token_floor("Qwen3.5-397B-A17B", 20000) == 20000
+    assert reasoning_token_floor("Qwen3.5-397B-A17B", 30000) == 30000
 
 
 def test_reasoning_token_floor_none_model_returns_default():
