@@ -278,8 +278,19 @@ class Settings(BaseSettings):
     # Der Router hebt max_tokens fuer Reasoning-Modelle auf
     # max(client_wert, reasoning_min_tokens) an — nur ANHEBEN, nie kappen.
     # Live-Beleg: max_tokens=1400 → ~3/11 leer; max_tokens=16000 → 0/12 leer.
-    # 8000 ist der doktrinierte Floor (REASONING_MODEL_PROMPTING.md). Env-Override
-    # via REASONING_MIN_TOKENS; 0 deaktiviert den Floor komplett.
+    # 8000 ist der doktrinierte Floor (REASONING_MODEL_PROMPTING.md) — reicht
+    # empirisch fuer gpt-oss-120b/-20b, o1/o3/o4, r1. Env-Override via
+    # REASONING_MIN_TOKENS; 0 deaktiviert den Floor komplett.
+    #
+    # AUSNAHME (Hub-Root-Cause 2026-07-19, empirisch belegt): die grossen
+    # Qwen3.5-/3.6-MoE-Reasoner brauchen strukturell mehr Denk-Budget als
+    # 8000 — Live-Vergleich OVH direkt, Qwen3.5-397B-A17B: max_tokens=2500 →
+    # finish_reason=length (mitten im Denken abgeschnitten, content_len=0);
+    # max_tokens=12000 → finish_reason=stop, saubere Antwort. Diese Modelle
+    # bekommen ueber `app.providers.router.reasoning_token_floor()` einen
+    # eigenen, hoeheren Floor (16000) statt diesen globalen Default fuer ALLE
+    # Reasoning-Modelle pauschal anzuheben (unnoetiges Budget/Kosten fuer
+    # gpt-oss & Co.). Siehe `_REASONING_MODEL_HIGH_FLOOR` in router.py.
     reasoning_min_tokens: int = 8000
 
     # Vision/OCR: Mistral-Small-3.2-24B (multimodal, 131k ctx, $0.10/$0.31).

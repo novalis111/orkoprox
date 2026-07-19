@@ -5,7 +5,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Final
 from uuid import uuid4
 
 from app.config import Settings
@@ -94,6 +94,47 @@ _REASONING_MODEL_MARKERS: tuple[str, ...] = (
 # Praezisions-Ausnahmen gegen False-Positives. Aktuell leer; als Hebel gepflegt,
 # falls je ein Nicht-Reasoning-Modell einen Marker-Substring traegt.
 _REASONING_MODEL_EXCEPTIONS: frozenset[str] = frozenset()
+
+# Modell-spezifischer Token-Floor (Hub-Root-Cause 2026-07-19, empirisch belegt):
+# der globale Default (settings.reasoning_min_tokens=8000) reicht fuer
+# gpt-oss-120b/-20b nachweislich (Live-Beleg in config.py-Kommentar), aber
+# NICHT fuer die grossen Qwen-MoE-Reasoner. Live-Vergleich OVH direkt,
+# Qwen3.5-397B-A17B: max_tokens=2500 → finish_reason=length, content_len=0,
+# reasoning_len=8460 (mitten im Denken abgeschnitten, NIE zur finalen Antwort
+# gekommen); max_tokens=12000 → finish_reason=stop, content_len=500 (saubere
+# Antwort), reasoning_len=12950. Qwen3.5/3.6 brauchen also ~13000 Tokens zum
+# Fertigdenken — 8000 reicht strukturell nicht.
+#
+# Statt den globalen Default fuer ALLE Reasoning-Modelle pauschal anzuheben
+# (unnoetiges Budget/Kosten fuer gpt-oss & Co., die mit 8000 auskommen),
+# heben wir NUR fuer die betroffenen Marker gezielt auf 16000 an (13000
+# real gemessen + Sicherheitsmarge). Matching analog zu
+# _REASONING_MODEL_MARKERS: erster passender Marker gewinnt, Reihenfolge
+# ist hier daher nicht relevant (aktuell disjunkt zu den anderen Markern).
+_REASONING_MODEL_HIGH_FLOOR: Final[dict[str, int]] = {
+    "qwen3.5": 16000,
+    "qwen3.6": 16000,
+}
+
+
+def reasoning_token_floor(model_name: str | None, default_floor: int) -> int:
+    """Modell-spezifischer Token-Floor fuer Reasoning-Modelle.
+
+    `default_floor` ist `settings.reasoning_min_tokens` (global konfigurierbar,
+    default 8000 — reicht empirisch fuer gpt-oss-120b/-20b, o1/o3/o4, r1).
+    Fuer Modelle in `_REASONING_MODEL_HIGH_FLOOR` (aktuell Qwen3.5-/3.6-Familie)
+    wird stattdessen deren hoeherer, empirisch belegter Floor verwendet —
+    siehe Kommentar bei `_REASONING_MODEL_HIGH_FLOOR`. Gibt nie einen Wert
+    unter `default_floor` zurueck (nur ANHEBEN, nie kappen, analog zum
+    globalen Floor-Prinzip).
+    """
+    if not model_name:
+        return default_floor
+    lowered = model_name.strip().lower()
+    for marker, high_floor in _REASONING_MODEL_HIGH_FLOOR.items():
+        if marker in lowered:
+            return max(default_floor, high_floor)
+    return default_floor
 
 
 def is_reasoning_model(model_name: str | None) -> bool:
@@ -567,10 +608,14 @@ class ProviderRegistry:
         verbrauchen Denk-Tokens VOR der Antwort aus DEMSELBEN max_tokens-Budget.
         Ist der Client-Wert zu knapp, frisst das Reasoning das Budget auf und
         der finale (JSON-)Body kommt leer/abgeschnitten zurueck. Deshalb heben
-        wir max_tokens hier auf max(client_wert, settings.reasoning_min_tokens)
-        an — nur ANHEBEN, nie kappen (NO LEGACY / kein Apriel-Cap). Health-Probes
-        sind ausgenommen (max_tokens=5 soll billig bleiben). Nicht-Reasoning-
-        Modelle bleiben unveraendert durchgereicht.
+        wir max_tokens hier auf max(client_wert, floor) an — nur ANHEBEN, nie
+        kappen (NO LEGACY / kein Apriel-Cap). `floor` ist
+        `settings.reasoning_min_tokens` (global, default 8000) fuer die
+        meisten Reasoning-Modelle, aber `reasoning_token_floor()` hebt ihn
+        modell-spezifisch weiter an fuer Modelle, die empirisch mehr Budget
+        zum Fertigdenken brauchen (aktuell Qwen3.5-/3.6-Familie, siehe dort).
+        Health-Probes sind ausgenommen (max_tokens=5 soll billig bleiben).
+        Nicht-Reasoning-Modelle bleiben unveraendert durchgereicht.
         """
         policy: dict[str, Any] = {}
         is_health_probe = ctx is not None and getattr(ctx, "is_health_probe", False)
@@ -579,7 +624,8 @@ class ProviderRegistry:
 
         adjusted = dict(payload)
         if not is_health_probe and is_reasoning_model(model_name):
-            floor = int(self.settings.reasoning_min_tokens)
+            base_floor = int(self.settings.reasoning_min_tokens)
+            floor = reasoning_token_floor(model_name, base_floor)
             if floor > 0:
                 client_value = adjusted.get("max_tokens")
                 current = int(client_value) if isinstance(client_value, int) else 0
@@ -616,31 +662,51 @@ class ProviderRegistry:
 
     @staticmethod
     def _lift_reasoning_to_content(data: dict[str, Any]) -> bool:
-        """OVH-Reasoning-Models packen Output ins `reasoning`-Feld statt `content`
-        ODER liefern den kompletten `<think>...</think>`-Denkprozess ungefiltert
-        IM `content`-Feld (letzteres beobachtet bei durchgereichten, unbekannten
-        Reasoning-Modellen wie `Qwen3.5-397B-A17B` im Bare-Passthrough).
+        """Fallback-Sicherheitsnetz fuer abgeschnittene Reasoning-Antworten —
+        NICHT der eigentliche Fix, der ist `reasoning_token_floor()` /
+        `settings.reasoning_min_tokens` (siehe `_apply_model_policy`).
+
+        ROOT CAUSE (Hub-Analyse 2026-07-19, empirisch belegt anhand
+        Qwen3.5-397B-A17B): Reasoning-Modelle schreiben `content` NUR, wenn
+        sie mit dem verfuegbaren max_tokens-Budget fertig zu Ende denken UND
+        danach noch Budget fuer die finale Antwort haben (dann landet die
+        Antwort sauber in `content`, der Denkprozess sauber getrennt im
+        `reasoning`/`reasoning_content`-Feld — GAR KEIN Lift noetig). Reicht
+        das Budget nicht, bricht das Modell mitten im Denken ab
+        (`finish_reason=length`) und `content` bleibt leer — das ist also in
+        erster Linie ein BUDGET-Problem, kein OVH-Formatierungs-Quirk. Live-
+        Beleg: max_tokens=2500 → content_len=0, reasoning_len=8460,
+        finish_reason=length (abgeschnitten); max_tokens=12000 →
+        finish_reason=stop, content_len=500, reasoning_len=12950 (sauber).
+
+        Dieser Lift bleibt trotzdem als Sicherheitsnetz bestehen, fuer Faelle
+        wo der Floor (aus welchem Grund auch immer — Client ueberschreibt
+        `max_tokens` mit einem sehr niedrigen Wert, neues noch nicht in
+        `_REASONING_MODEL_HIGH_FLOOR` gelistetes Modell braucht mehr Budget
+        als der Default, …) trotzdem nicht ausreicht:
 
         Modell-AGNOSTISCH (2026-07-19): erkennt beide Faelle unabhaengig vom
         Modellnamen — reine Struktur-Erkennung auf der Response, kein Alias-/
         Pricing-Lookup. Das ist bewusst so, weil Passthrough-Modelle (Befund 1)
         per Definition unbekannte Namen tragen koennen.
 
-        Fall A (observed mit `gpt-oss-20b`, `Qwen3.5-9B`): OVH liefert HTTP 200
-        mit `message.reasoning` (oder `reasoning_content`) gefuellt, aber
-        `message.content=""` — Clients sehen eine leere Antwort, der Proxy
-        loggt `empty_content`.
-        Fall B (observed mit durchgereichtem `Qwen3.5-397B-A17B`): OVH liefert
-        den kompletten `<think>...</think>`-Block direkt IM `content`-Feld
-        (kein separates reasoning-Feld befuellt) — Clients sehen den rohen
-        Denkprozess statt der finalen Antwort.
-        Das ist OVH-/Modell-spezifischer Spec-Drift, kein OpenAI-Standard.
+        Fall A (observed mit `gpt-oss-20b`, `Qwen3.5-9B`): `message.reasoning`
+        (oder `reasoning_content`) ist gefuellt, aber `message.content=""` —
+        das Modell wurde mitten im Denken abgeschnitten (Budget zu knapp) und
+        kam nie zur finalen Antwort. Clients saehen sonst eine leere Antwort,
+        der Proxy loggt `empty_content`.
+        Fall B (observed mit durchgereichtem `Qwen3.5-397B-A17B`): derselbe
+        Abschneide-Fall, aber OVH liefert den kompletten (unfertigen)
+        `<think>...</think>`-Block direkt IM `content`-Feld statt im
+        separaten reasoning-Feld — Clients sehen den rohen Denkprozess statt
+        einer finalen Antwort.
 
-        Fix: Fall A kopiert die Reasoning-Tokens nach `content` (ohne
-        `<think>`-Wrapper). Fall B strippt den `<think>`-Block direkt aus
-        `content`. Das urspruengliche Reasoning-Feld (Fall A) bleibt fuer
-        Telemetrie/Audit erhalten. Konsumenten lesen aus `content` wie bisher
-        — Cross-Repo-konsistent.
+        Fix (Sicherheitsnetz, ersetzt NICHT den Floor): Fall A kopiert die
+        Reasoning-Tokens nach `content` (ohne `<think>`-Wrapper) — bestenfalls
+        ein unfertiger Denk-Torso statt gar nichts. Fall B strippt den
+        `<think>`-Block direkt aus `content`. Das urspruengliche Reasoning-
+        Feld (Fall A) bleibt fuer Telemetrie/Audit erhalten. Konsumenten
+        lesen aus `content` wie bisher — Cross-Repo-konsistent.
 
         Returns True wenn ein Lift/Strip stattgefunden hat.
         """
