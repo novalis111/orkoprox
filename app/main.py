@@ -41,6 +41,7 @@ from app.logging_utils import (
 )
 from app.metrics import MetricsStore
 from app.providers.base import ProviderError, ProviderRequestContext
+from app.providers.ovh_pricing import OVH_MODEL_PRICING_USD
 from app.providers.router import OPENAI_COMPAT_MODEL_ALIASES, ProviderRegistry
 from app.services.content_moderation import (
     SAFE_FALLBACK_TEXT,
@@ -535,6 +536,39 @@ def _build_models_payload() -> dict[str, Any]:
             }
         )
         seen.add(alias_id)
+    # Bare passthrough (router.py _resolve_route_decision) laesst inzwischen jedes
+    # bekannte OVH-Rohmodell durch, auch ohne kuratierten Alias. Damit Clients diese
+    # Rohmodelle ueberhaupt entdecken koennen, listen wir sie zusaetzlich unter einem
+    # "ovh/"-Praefix — rein statisch aus OVH_MODEL_PRICING_USD, kein Live-Fetch/TTL-Cache
+    # (Overkill fuer diese Welle).
+    for raw_model in OVH_MODEL_PRICING_USD:
+        passthrough_id = f"ovh/{raw_model}"
+        if passthrough_id in seen:
+            continue
+        data.append(
+            {
+                "id": passthrough_id,
+                "object": "model",
+                "created": 0,
+                "owned_by": "orkoprox",
+                "permission": [],
+                "root": raw_model,
+                "parent": None,
+                "display_name": raw_model,
+                "description": "OVH raw passthrough model (unlisted/unmanaged alias)",
+                "default_reasoning_level": "medium",
+                "supported_reasoning_levels": reasoning_levels,
+                "supports_parallel_tool_calls": True,
+                "supports_reasoning_summaries": True,
+                "default_reasoning_summary": "none",
+                "support_verbosity": True,
+                "default_verbosity": "low",
+                "context_window": settings.advertised_context_window,
+                "visibility": "list",
+                "supported_in_api": True,
+            }
+        )
+        seen.add(passthrough_id)
     return {"object": "list", "data": data}
 
 

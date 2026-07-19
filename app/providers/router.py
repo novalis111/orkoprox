@@ -83,6 +83,11 @@ _REASONING_MODEL_MARKERS: tuple[str, ...] = (
     "thinker",          # generischer Thinking-Marker
     "thinking",         # GLM preserved-thinking, Qwen3 <think>-Modelle
     "reason",           # Modelle die "reason" im Namen tragen
+    "qwen3.5",          # Qwen3.5-Familie (z.B. Qwen3.5-397B-A17B) — Thinking-Modelle,
+                        # OVH-Passthrough 2026-07-19: ohne Marker greift der
+                        # Reasoning-Floor nicht, <think> schneidet bei knappem
+                        # max_tokens mitten im Denkprozess ab.
+    "qwen3.6",          # Qwen3.6-Familie (z.B. Qwen3.6-27B) — dito.
 )
 
 # Modelle, die den Marker faelschlich enthalten, aber KEIN Reasoning machen —
@@ -302,8 +307,24 @@ class ProviderRegistry:
         elif alias_target and alias not in self._ALL_ALIASES:
             normalized_raw = alias_target.strip()
 
-        # For non-tier, non-prefixed requests use low alias by default.
-        if route_key == "default":
+        # For non-tier, non-prefixed requests: only fall back to the `low`
+        # alias when the caller sent a real empty/auto/default sentinel
+        # (normalized_raw is "" — see _normalize_requested_model). A bare raw
+        # model name (e.g. "Qwen3.5-397B-A17B", no known alias, no known
+        # provider prefix) is passed through VERBATIM to the primary
+        # provider instead of being silently downgraded to `low`.
+        #
+        # Rationale (Owner-Direktive 2026-07-19): jeder Client soll
+        # theoretisch JEDES OVH-Modell nutzen koennen, auch neue/ungelistete
+        # — genau wie bei OpenAI/OpenRouter. "Teurer" ist ok (Metering
+        # regelt das), aber kein Silent-Downgrade auf ein schwaecheres
+        # Modell ohne dass der Client davon erfaehrt. Ein echter Tippfehler
+        # landet dann als 4xx/5xx vom Upstream (OVH) statt als leise falsche
+        # Antwort von `low` — das ist die bewusst gewaehlte Grenze: JEDER
+        # nicht-leere bare Name gilt als Passthrough-Kandidat, nur der
+        # explizite Sentinel-Fall (leer/`default`/`auto`/`free-model`) faellt
+        # auf `low` zurueck.
+        if route_key == "default" and not self._normalize_requested_model(normalized_raw):
             low_target = (self.settings.model_alias_low or "").strip()
             if low_target:
                 normalized_raw = low_target
@@ -570,22 +591,58 @@ class ProviderRegistry:
         return adjusted, policy
 
     @staticmethod
-    def _lift_reasoning_to_content(data: dict[str, Any]) -> bool:
-        """OVH-Reasoning-Models packen Output ins `reasoning`-Feld statt `content`.
+    def _strip_think_block(value: str, *, on_unclosed: str = "rest") -> str:
+        """Entfernt einen fuehrenden `<think>...</think>`-Block aus `value`.
 
-        Observed with `gpt-oss-20b` and `Qwen3.5-9B`: OVH returns HTTP 200
-        with `message.reasoning` (or `message.reasoning_content`) populated
-        but `message.content=""` — clients see an empty response, the proxy
-        logs `empty_content`.
+        `on_unclosed` steuert das Verhalten wenn kein Schluss-Tag gefunden wird:
+        - "rest" (Default, Fall A/reasoning-Feld): alles nach `<think>` wird
+          als bester verfuegbarer Content zurueckgegeben — das reasoning-Feld
+          ist ohnehin nur ein Fallback-Signal, "irgendein Text" ist besser als
+          eine leere Antwort.
+        - "empty" (Fall B/content-Feld): liefert "" zurueck. Hier IST der
+          <think>-Block bereits der komplette content — ohne Schluss-Tag gibt
+          es keinen erkennbar finalen Antwort-Teil, ein halbfertiger Denk-
+          prozess soll nicht stillschweigend als Antwort durchgereicht werden.
+        """
+        stripped = value.strip()
+        if not stripped.startswith("<think>"):
+            return stripped
+        end = stripped.find("</think>")
+        if end != -1:
+            return stripped[end + len("</think>") :].strip()
+        if on_unclosed == "empty":
+            return ""
+        return stripped[len("<think>") :].strip()
+
+    @staticmethod
+    def _lift_reasoning_to_content(data: dict[str, Any]) -> bool:
+        """OVH-Reasoning-Models packen Output ins `reasoning`-Feld statt `content`
+        ODER liefern den kompletten `<think>...</think>`-Denkprozess ungefiltert
+        IM `content`-Feld (letzteres beobachtet bei durchgereichten, unbekannten
+        Reasoning-Modellen wie `Qwen3.5-397B-A17B` im Bare-Passthrough).
+
+        Modell-AGNOSTISCH (2026-07-19): erkennt beide Faelle unabhaengig vom
+        Modellnamen — reine Struktur-Erkennung auf der Response, kein Alias-/
+        Pricing-Lookup. Das ist bewusst so, weil Passthrough-Modelle (Befund 1)
+        per Definition unbekannte Namen tragen koennen.
+
+        Fall A (observed mit `gpt-oss-20b`, `Qwen3.5-9B`): OVH liefert HTTP 200
+        mit `message.reasoning` (oder `reasoning_content`) gefuellt, aber
+        `message.content=""` — Clients sehen eine leere Antwort, der Proxy
+        loggt `empty_content`.
+        Fall B (observed mit durchgereichtem `Qwen3.5-397B-A17B`): OVH liefert
+        den kompletten `<think>...</think>`-Block direkt IM `content`-Feld
+        (kein separates reasoning-Feld befuellt) — Clients sehen den rohen
+        Denkprozess statt der finalen Antwort.
         Das ist OVH-/Modell-spezifischer Spec-Drift, kein OpenAI-Standard.
 
-        Fix: Wenn `content` leer und `reasoning`/`reasoning_content` gefuellt,
-        kopiere die Reasoning-Tokens nach `content` (ohne den `<think>`-Block,
-        falls einer drin ist). Das urspruengliche Reasoning-Feld bleibt fuer
+        Fix: Fall A kopiert die Reasoning-Tokens nach `content` (ohne
+        `<think>`-Wrapper). Fall B strippt den `<think>`-Block direkt aus
+        `content`. Das urspruengliche Reasoning-Feld (Fall A) bleibt fuer
         Telemetrie/Audit erhalten. Konsumenten lesen aus `content` wie bisher
         — Cross-Repo-konsistent.
 
-        Returns True wenn ein Lift stattgefunden hat.
+        Returns True wenn ein Lift/Strip stattgefunden hat.
         """
         choices = data.get("choices")
         if not isinstance(choices, list) or not choices:
@@ -595,25 +652,28 @@ class ProviderRegistry:
         if not isinstance(message, dict):
             return False
         content = message.get("content")
-        if isinstance(content, str) and content.strip():
-            return False  # content schon gefuellt, kein Lift noetig
         # Tool-Calls: legitime Antwort ohne content-Text
         tool_calls = message.get("tool_calls")
         if isinstance(tool_calls, list) and tool_calls:
             return False
-        # Reasoning-Felder als Fallback. OVH benutzt beide Schreibweisen.
+        # Fall B: <think> steckt direkt im (nicht-leeren) content-Feld.
+        if isinstance(content, str) and content.strip().startswith("<think>"):
+            stripped = ProviderRegistry._strip_think_block(content, on_unclosed="empty")
+            if stripped and stripped != content.strip():
+                message["content"] = stripped
+                return True
+            # Kein Schluss-Tag → kompletter Denkprozess, kein finaler Content.
+            # Faellt durch zu _is_empty_content() (content bleibt wie ist,
+            # sonst wuerde ein halbfertiger Denkprozess als Antwort gelten).
+            return False
+        if isinstance(content, str) and content.strip():
+            return False  # content schon gefuellt, kein Lift noetig
+        # Fall A: content leer, reasoning-Felder als Fallback durchsuchen.
+        # OVH benutzt beide Schreibweisen.
         for reasoning_field in ("reasoning_content", "reasoning"):
             value = message.get(reasoning_field)
             if isinstance(value, str) and value.strip():
-                # Strip <think>...</think>-Wrapper falls vorhanden (Qwen3-Style)
-                stripped = value.strip()
-                if stripped.startswith("<think>"):
-                    end = stripped.find("</think>")
-                    if end != -1:
-                        stripped = stripped[end + len("</think>") :].strip()
-                    else:
-                        # Kein Schluss-Tag → ganzes reasoning als content
-                        stripped = stripped[len("<think>") :].strip()
+                stripped = ProviderRegistry._strip_think_block(value)
                 if stripped:
                     message["content"] = stripped
                     return True

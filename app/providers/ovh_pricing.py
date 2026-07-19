@@ -66,6 +66,17 @@ OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
         "prompt": 0.00000012, "completion": 0.00000018,
         "image": 0.0, "request": 0.0,
     },
+    # 2026-07-19 nachgepflegt (Owner-Direktive: OVH-Passthrough fuer neue
+    # Modelle). Qwen3.5-397B-A17B: $0.71/M prompt + $4.25/M completion.
+    "Qwen3.5-397B-A17B": {
+        "prompt": 0.00000071, "completion": 0.00000425,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-07-19 nachgepflegt. Qwen3.6-27B: $0.47/M prompt + $3.19/M completion.
+    "Qwen3.6-27B": {
+        "prompt": 0.00000047, "completion": 0.00000319,
+        "image": 0.0, "request": 0.0,
+    },
     "Qwen3-Coder-30B-A3B-Instruct": {
         "prompt": 0.00000007, "completion": 0.00000026,
         "image": 0.0, "request": 0.0,
@@ -302,6 +313,8 @@ MODEL_TOKEN_WEIGHT: Final[dict[str, float]] = {
     "Meta-Llama-3_3-70B-Instruct": 2.4,
     "Qwen3-32B": 0.85,
     "Qwen3.5-9B": 0.6,
+    "Qwen3.5-397B-A17B": 13.71,  # 2026-07-19: max(0.71,4.25)/M / 0.31 Anker
+    "Qwen3.6-27B": 10.29,  # 2026-07-19: max(0.47,3.19)/M / 0.31 Anker
     "Qwen3-Coder-30B-A3B-Instruct": 0.85,
     "Qwen2.5-VL-72B-Instruct": 3.3,
     "gpt-oss-20b": 0.6,

@@ -179,6 +179,37 @@ def test_models_advertises_every_routable_alias(client):
     assert {"vision_x", "embed", "high", "ocr"}.issubset(ids)
 
 
+def test_models_advertises_ovh_raw_passthrough_models():
+    """Befund 3: Der Router laesst bare passthrough fuer JEDES bekannte OVH-
+    Rohmodell zu (router.py _resolve_route_decision), auch ohne kuratierten
+    Alias. /v1/models MUSS diese Rohmodelle unter einem "ovh/"-Praefix mit
+    auflisten, sonst koennen Clients sie nicht entdecken."""
+    from app.main import _build_models_payload, settings
+    from app.providers.ovh_pricing import OVH_MODEL_PRICING_USD
+
+    payload = _build_models_payload()
+    assert payload["object"] == "list"
+    ids = [entry["id"] for entry in payload["data"]]
+
+    # Keine Duplikate.
+    assert len(ids) == len(set(ids))
+
+    alias_targets = {target.strip() for target in settings.model_alias_map.values()}
+    passthrough_ids = {f"ovh/{name}" for name in OVH_MODEL_PRICING_USD}
+    id_set = set(ids)
+    assert passthrough_ids & id_set, "keine ovh/-Passthrough-Eintraege in /v1/models gefunden"
+
+    # Mindestens ein Rohmodell, das noch KEIN Alias-Target ist, muss als
+    # eigener ovh/-Eintrag auftauchen (das ist der eigentliche Luecken-Fix).
+    unaliased = [name for name in OVH_MODEL_PRICING_USD if name not in alias_targets]
+    assert unaliased, "Testannahme verletzt: es gibt kein unaliasiertes OVH-Rohmodell mehr"
+    sample = unaliased[0]
+    entry = next(e for e in payload["data"] if e["id"] == f"ovh/{sample}")
+    assert entry["root"] == sample
+    assert entry["display_name"] == sample
+    assert "passthrough" in entry["description"].lower()
+
+
 def test_chat_completions_stream_appends_done_when_upstream_omits_it(
     client, monkeypatch
 ):
