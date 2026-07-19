@@ -7,7 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0]
+
+Provider passthrough, reasoning-model handling, cross-provider failover, and the
+Responses API.
+
 ### Added
+- **Provider passthrough** — a prefixed raw model name (`ovh/<model>`) is now
+  forwarded verbatim to the provider even when it has no alias entry, the way
+  OpenAI/OpenRouter let you name any served model. Metering falls back to a
+  neutral token weight when the model has no price entry yet, so a new upstream
+  model never gets rejected or (worse) silently downgraded.
+- **Reasoning-model token floor** — recognized thinking models (gpt-oss,
+  o-series, r1, large Qwen MoE) get `max_tokens` raised to a per-model floor so
+  reasoning tokens don't eat the whole budget and truncate the answer. Generous
+  headroom, never caps a larger client value. Configurable via
+  `REASONING_MIN_TOKENS`; per-model floors for the big Qwen3.5/3.6 MoE reasoners.
+- **`POST /v1/responses`** — OpenAI Responses API endpoint with tool calls,
+  streaming, and server-side state.
+- **Cross-provider failover** — a tier can fall back to a different
+  *provider*+model (not just a different model on the same provider), with
+  provider-correct cost accounting on the fallback path.
+- **Ollama (local-first) provider** — route to a local Ollama instance as a
+  primary or fallback backend, for on-box inference without a cloud round-trip.
 - **`Settings.model_alias_map`** — single source of truth for every built-in
   alias → `provider/model` target. The router and `GET /v1/models` now both
   consume it, so the advertised model list never drifts from what is routable.

@@ -1,6 +1,6 @@
 [project]
 name = "orkoprox"
-version = "0.1.2"
+version = "0.2.0"
 description = "OpenAI-compatible, self-hosted LLM gateway — secure by default, one container."
 readme = "README.md"
 license = { text = "MIT" }
