@@ -77,6 +77,18 @@ OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
         "prompt": 0.00000047, "completion": 0.00000319,
         "image": 0.0, "request": 0.0,
     },
+    # 2026-09-18 nachgepflegt (Live-Abgleich GET /v1/models). Qwen3.8-27B ist
+    # der preisgleiche Nachfolger von Qwen3.6-27B: identisch $0.47/M prompt +
+    # $3.19/M completion bei 262k Kontext.
+    # ⛔ WARUM SOFORT UND NICHT ERST NACH DER EVALUATION: cost_usd() gibt fuer
+    #   ein UNBEKANNTES Modell 0.0 zurueck (s. dort). Ein Aufruf gegen dieses
+    #   Modell waere also mit "kostenlos" abgerechnet worden — die Null sieht
+    #   plausibel aus und wird nicht untersucht (CLAUDE.md §2, dritter Zustand).
+    #   Der Preis gilt unabhaengig davon, ob wir das Modell je als Alias fuehren.
+    "Qwen3.8-27B": {
+        "prompt": 0.00000047, "completion": 0.00000319,
+        "image": 0.0, "request": 0.0,
+    },
     "Qwen3-Coder-30B-A3B-Instruct": {
         "prompt": 0.00000007, "completion": 0.00000026,
         "image": 0.0, "request": 0.0,
@@ -315,6 +327,7 @@ MODEL_TOKEN_WEIGHT: Final[dict[str, float]] = {
     "Qwen3.5-9B": 0.6,
     "Qwen3.5-397B-A17B": 13.71,  # 2026-07-19: max(0.71,4.25)/M / 0.31 Anker
     "Qwen3.6-27B": 10.29,  # 2026-07-19: max(0.47,3.19)/M / 0.31 Anker
+    "Qwen3.8-27B": 10.29,  # 2026-09-18: preisgleich zu 3.6 -> gleiches Gewicht
     "Qwen3-Coder-30B-A3B-Instruct": 0.85,
     "Qwen2.5-VL-72B-Instruct": 3.3,
     "gpt-oss-20b": 0.6,
