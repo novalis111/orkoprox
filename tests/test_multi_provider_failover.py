@@ -1,3 +1,4 @@
+# AUDITED-2026-09-22 (orkoprox-cost-usd-dritter-zustand): Tiefen-Audit, Datei vollstaendig gelesen.
 """Tests für Multi-Provider-Failover (OVH → konfigurierbarer Sekundär-Provider).
 
 Owner-Direktive 2026-06-22 (KRITISCH): OVH-Outage darf nicht alle Tenants
@@ -323,9 +324,9 @@ def test_billing_uses_mistral_pricing_for_failover_model() -> None:
     assert expected_usd > 0
     # Microcents = ceil(usd * 1e6); muss der Mistral-Rechnung entsprechen.
     assert usage.cost_micro_usd == max(1, int(round(expected_usd * 1_000_000)))
-    # Gegencheck: OVH-Pricing für dieses Modell wäre 0 (nicht in OVH-Map) —
-    # ein versehentlicher OVH-Pfad würde also 0 abrechnen → klarer Unterschied.
-    assert ovh_cost("mistral-large-latest", 1000, 1000) == 0.0
+    # Gegencheck: OVH kennt dieses Modell nicht. Ein versehentlicher OVH-Pfad
+    # muss deshalb "nicht messbar" statt eines plausiblen Nullpreises liefern.
+    assert ovh_cost("mistral-large-latest", 1000, 1000) is None
     # Token-Weighting ist das Mistral-Gewicht (Large = 19.4×), nicht OVH-1.0.
     assert usage.total_tokens == 38800  # (1000+1000) * 19.4
 

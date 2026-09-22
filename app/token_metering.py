@@ -1,3 +1,4 @@
+# AUDITED-2026-09-22 (orkoprox-cost-usd-dritter-zustand): Tiefen-Audit, Datei vollstaendig gelesen.
 """Token Metering — Per-Key Usage Tracking & Budget Enforcement.
 
 Tracks token consumption per API key with daily AND monthly budgets.
@@ -169,6 +170,7 @@ class DailyUsage:
         request_count: int = 0,
         cost_micro_usd: int = 0,
         image_count: int = 0,
+        unpriced_request_count: int = 0,
     ) -> None:
         self.prompt_tokens = prompt_tokens
         self.completion_tokens = completion_tokens
@@ -177,16 +179,20 @@ class DailyUsage:
         # Microcents = USD * 1_000_000. Int storage statt float gegen Drift.
         self.cost_micro_usd = cost_micro_usd
         self.image_count = image_count
+        self.unpriced_request_count = unpriced_request_count
 
     @property
-    def cost_usd(self) -> float:
+    def cost_usd(self) -> float | None:
+        if self.unpriced_request_count > 0:
+            return None
         return self.cost_micro_usd / 1_000_000.0
 
     @property
-    def cost_eur(self) -> float:
+    def cost_eur(self) -> float | None:
         from app.providers.ovh_pricing import USD_TO_EUR
 
-        return self.cost_usd * USD_TO_EUR
+        usd = self.cost_usd
+        return None if usd is None else usd * USD_TO_EUR
 
     def to_dict(self) -> dict[str, int]:
         return {
@@ -196,6 +202,7 @@ class DailyUsage:
             "request_count": self.request_count,
             "cost_micro_usd": self.cost_micro_usd,
             "image_count": self.image_count,
+            "unpriced_request_count": self.unpriced_request_count,
         }
 
     @classmethod
@@ -207,6 +214,7 @@ class DailyUsage:
             request_count=int(data.get("request_count", 0)),
             cost_micro_usd=int(data.get("cost_micro_usd", 0)),
             image_count=int(data.get("image_count", 0)),
+            unpriced_request_count=int(data.get("unpriced_request_count", 0)),
         )
 
 
@@ -416,6 +424,7 @@ class TokenMeteringService:
             )
 
         microcents = 0
+        unpriced_request_count = 0
         is_ovh = (
             provider == "ovh"
             or model in OVH_MODEL_PRICING_USD
@@ -433,10 +442,13 @@ class TokenMeteringService:
                 n_images=n_images,
                 n_requests=1,
             )
-            usd += audio_cost_usd(model, audio_seconds)
-            import math
+            if usd is None:
+                unpriced_request_count = 1
+            else:
+                usd += audio_cost_usd(model, audio_seconds)
+                import math
 
-            microcents = max(1, math.ceil(usd * 1_000_000)) if usd > 0 else 0
+                microcents = max(1, math.ceil(usd * 1_000_000)) if usd > 0 else 0
 
         # Common counter increments for both the daily and monthly windows.
         fields: dict[str, int] = {
@@ -449,6 +461,8 @@ class TokenMeteringService:
             fields["image_count"] = n_images
         if microcents > 0:
             fields["cost_micro_usd"] = microcents
+        if unpriced_request_count:
+            fields["unpriced_request_count"] = unpriced_request_count
 
         # Atomic per-key increment + TTL refresh; returns the full counter map.
         daily = self._store.incr_fields(daily_store_key, fields, USAGE_TTL_SECONDS)
@@ -461,20 +475,21 @@ class TokenMeteringService:
             request_count=daily.get("request_count", 0),
             cost_micro_usd=daily.get("cost_micro_usd", 0),
             image_count=daily.get("image_count", 0),
+            unpriced_request_count=daily.get("unpriced_request_count", 0),
         )
 
         config = self.get_key_config(api_key)
         tenant_id = config.tenant_id if config else "unknown"
         logger.debug(
             "Token usage: tenant=%s provider=%s model=%s prompt=%d completion=%d "
-            "total_day=%d cost_eur_day=%.4f",
+            "total_day=%d cost_eur_day=%s",
             tenant_id,
             provider,
             model,
             prompt_tokens,
             completion_tokens,
             usage.total_tokens,
-            usage.cost_eur,
+            "nicht messbar" if usage.cost_eur is None else f"{usage.cost_eur:.4f}",
         )
         return usage
 
@@ -563,6 +578,10 @@ class TokenMeteringService:
             status = quota_status_for(combined_pct)
 
         p = self._header_prefix
+        daily_cost_usd = usage.cost_usd
+        daily_cost_eur = usage.cost_eur
+        monthly_cost_usd = monthly.cost_usd
+        monthly_cost_eur = monthly.cost_eur
         headers = {
             # Daily
             f"{p}-Tokens-Used-Today": str(used_today),
@@ -572,16 +591,26 @@ class TokenMeteringService:
             f"{p}-Tenant-Id": config.tenant_id,
             f"{p}-Quota-Status": status,
             f"{p}-Quota-Reset": _next_utc_midnight_iso(),
-            f"{p}-Cost-EUR-Today": f"{usage.cost_eur:.4f}",
-            f"{p}-Cost-USD-Today": f"{usage.cost_usd:.4f}",
+            f"{p}-Cost-EUR-Today": (
+                "nicht messbar" if daily_cost_eur is None else f"{daily_cost_eur:.4f}"
+            ),
+            f"{p}-Cost-USD-Today": (
+                "nicht messbar" if daily_cost_usd is None else f"{daily_cost_usd:.4f}"
+            ),
+            f"{p}-Unpriced-Requests-Today": str(usage.unpriced_request_count),
             f"{p}-Images-Today": str(usage.image_count),
             # Monthly
             f"{p}-Tokens-Used-Month": str(used_month),
             f"{p}-Token-Limit-Month": str(monthly_limit),
             f"{p}-Usage-Pct-Month": str(monthly_pct),
             f"{p}-Quota-Reset-Month": _next_month_first_iso(),
-            f"{p}-Cost-EUR-Month": f"{monthly.cost_eur:.4f}",
-            f"{p}-Cost-USD-Month": f"{monthly.cost_usd:.4f}",
+            f"{p}-Cost-EUR-Month": (
+                "nicht messbar" if monthly_cost_eur is None else f"{monthly_cost_eur:.4f}"
+            ),
+            f"{p}-Cost-USD-Month": (
+                "nicht messbar" if monthly_cost_usd is None else f"{monthly_cost_usd:.4f}"
+            ),
+            f"{p}-Unpriced-Requests-Month": str(monthly.unpriced_request_count),
         }
         return headers
 
@@ -607,6 +636,8 @@ class TokenMeteringService:
                         "tokens_used_today": usage.total_tokens,
                         "tokens_used_month": monthly.total_tokens,
                         "cost_eur_month": monthly.cost_eur,
+                        "unpriced_requests_today": usage.unpriced_request_count,
+                        "unpriced_requests_month": monthly.unpriced_request_count,
                         "requests_today": usage.request_count,
                         "requests_month": monthly.request_count,
                         "usage_pct": min(

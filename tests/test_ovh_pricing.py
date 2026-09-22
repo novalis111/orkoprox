@@ -1,3 +1,4 @@
+# AUDITED-2026-09-22 (orkoprox-cost-usd-dritter-zustand): Tiefen-Audit, Datei vollstaendig gelesen.
 """Tests for app/providers/ovh_pricing.py — all 4 cost axes.
 
 cost_usd() covers prompt + completion + image + request. Image and request
@@ -6,6 +7,10 @@ OVH pricing updates.
 """
 
 from __future__ import annotations
+
+import logging
+
+import pytest
 
 from app.providers.ovh_pricing import (
     AUDIO_TOKEN_WEIGHT_PER_SEC,
@@ -77,9 +82,19 @@ def test_cost_usd_gpt_oss_120b_reason_asymmetric():
     assert abs(cost - expected) < 1e-12
 
 
-def test_cost_usd_unknown_model_returns_zero():
-    """Unbekanntes Modell -> 0.0, kein Hard-Fail."""
-    assert cost_usd("nonexistent-model-xyz", 1000, 500) == 0.0
+def test_cost_usd_unknown_model_returns_none_and_warns_once(caplog: pytest.LogCaptureFixture):
+    """Unbekannte Preise bleiben vom echten Nullpreis unterscheidbar."""
+    model = "nonexistent-model-third-state"
+    with caplog.at_level(logging.WARNING, logger="app.providers.ovh_pricing"):
+        assert cost_usd(model, 1000, 500) is None
+        assert cost_usd(model, 2000, 1000) is None
+
+    warnings = [record.message for record in caplog.records if model in record.message]
+    assert warnings == [f"Preis fuer Modell {model} unbekannt — Kosten nicht messbar"]
+
+
+def test_cost_eur_unknown_model_returns_none():
+    assert cost_eur("nonexistent-model-eur-third-state", 1000, 500) is None
 
 
 def test_cost_usd_zero_tokens_returns_zero():

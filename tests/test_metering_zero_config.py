@@ -1,3 +1,4 @@
+# AUDITED-2026-09-22 (orkoprox-cost-usd-dritter-zustand): Tiefen-Audit, Datei vollstaendig gelesen.
 """Tests for TokenMeteringService in Zero-Config mode (no Redis, in-memory store).
 
 The key property: TokenMeteringService() with no arguments uses MemoryStore
@@ -125,13 +126,38 @@ class TestRecordUsage:
         daily = svc.get_daily_usage("k")
         assert daily.cost_micro_usd > 0
 
-    def test_record_usage_unknown_model_no_cost(self) -> None:
-        """An unrecognised model with no provider tag accumulates 0 cost."""
+    def test_record_usage_mixed_ovh_models_counts_unpriced_separately(self) -> None:
+        """Eine unbekannte OVH-Rate macht die Summe unmessbar statt kostenlos."""
+        svc = _service()
+        _register(svc, "k")
+        svc.record_usage(
+            "k",
+            provider="ovh",
+            model="Mistral-Small-3.2-24B-Instruct-2506",
+            prompt_tokens=1000,
+            completion_tokens=500,
+        )
+        svc.record_usage("k", provider="ovh", model="no-such-ovh-model", prompt_tokens=500)
+        daily = svc.get_daily_usage("k")
+        monthly = svc.get_monthly_usage("k")
+
+        assert daily.cost_micro_usd > 0
+        assert daily.unpriced_request_count == 1
+        assert daily.cost_usd is None
+        assert daily.cost_eur is None
+        assert monthly.unpriced_request_count == 1
+        assert monthly.cost_usd is None
+        listed = svc.list_all_keys()[0]
+        assert listed["cost_eur_month"] is None
+        assert listed["unpriced_requests_today"] == 1
+        assert listed["unpriced_requests_month"] == 1
+
+    def test_non_ovh_unknown_model_is_not_claimed_as_unpriced_ovh_cost(self) -> None:
         svc = _service()
         _register(svc, "k")
         svc.record_usage("k", provider="unknown", model="no-such-model", prompt_tokens=500)
         daily = svc.get_daily_usage("k")
-        assert daily.cost_micro_usd == 0
+        assert daily.unpriced_request_count == 0
 
     def test_unregistered_key_record_still_works(self) -> None:
         """record_usage does not crash for an unregistered (unmetered) key."""

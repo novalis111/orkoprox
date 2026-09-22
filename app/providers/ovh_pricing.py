@@ -1,3 +1,4 @@
+# AUDITED-2026-09-22 (orkoprox-cost-usd-dritter-zustand): Tiefen-Audit, Datei vollstaendig gelesen.
 """OVH AI Endpoints — statische Pricing-Map + Cost-Berechnung.
 
 Daten gepullt 2026-05-04 von `GET /v1/models` (anonymous lesbar) plus
@@ -32,7 +33,13 @@ Provenance:
 
 from __future__ import annotations
 
+import logging
+from threading import Lock
 from typing import Final
+
+logger = logging.getLogger(__name__)
+_unpriced_warning_lock = Lock()
+_warned_unpriced_models: set[str] = set()
 
 # Preise: USD pro einzelnem Token (oder pro Image bei `image`-Cost-Modellen).
 # Entspricht $/1e6 fuer "pro 1M tokens".
@@ -205,6 +212,15 @@ def resolve_pricing_model(model: str) -> str:
             normalized = maybe_model
     return OVH_PRICING_MODEL_ALIASES.get(normalized.lower(), normalized)
 
+
+def _warn_unpriced_model_once(model: str) -> None:
+    """Warn once per normalized model without interrupting proxy requests."""
+    with _unpriced_warning_lock:
+        if model in _warned_unpriced_models:
+            return
+        _warned_unpriced_models.add(model)
+    logger.warning("Preis fuer Modell %s unbekannt — Kosten nicht messbar", model)
+
 # FX-Konversion USD → EUR. Konservativer Statik-Wert. Bei Kursschwankungen
 # +/- 5% Toleranz akzeptabel — Token-Metering ist intern, nicht Abrechnung.
 USD_TO_EUR: Final[float] = 0.92
@@ -217,7 +233,7 @@ def cost_usd(
     *,
     n_images: int = 0,
     n_requests: int = 1,
-) -> float:
+) -> float | None:
     """Berechnet die OVH-Kosten in USD fuer einen Inference-Call.
 
     Deckt alle 4 OVH-Cost-Achsen ab (prompt, completion, image, request).
@@ -233,13 +249,17 @@ def cost_usd(
                     multipliziert.
 
     Returns:
-        Gesamtkosten in USD. Unbekannte Modelle → 0.0 (kein Hard-Fail,
-        damit ein neues OVH-Modell den Request nicht killt).
+        Gesamtkosten in USD. Unbekannte Modelle → None (kein Hard-Fail,
+        aber klar von einem echten Nullpreis unterscheidbar).
     """
     pricing_model = resolve_pricing_model(model)
+    if not is_priced(pricing_model):
+        _warn_unpriced_model_once(pricing_model)
+        return None
     pricing = OVH_MODEL_PRICING_USD.get(pricing_model)
-    if not pricing:
-        return 0.0
+    if pricing is None:
+        _warn_unpriced_model_once(pricing_model)
+        return None
     return (
         prompt_tokens * pricing["prompt"]
         + completion_tokens * pricing["completion"]
@@ -255,18 +275,16 @@ def cost_eur(
     *,
     n_images: int = 0,
     n_requests: int = 1,
-) -> float:
+) -> float | None:
     """USD-Cost in EUR konvertiert."""
-    return (
-        cost_usd(
-            model,
-            prompt_tokens,
-            completion_tokens,
-            n_images=n_images,
-            n_requests=n_requests,
-        )
-        * USD_TO_EUR
+    usd = cost_usd(
+        model,
+        prompt_tokens,
+        completion_tokens,
+        n_images=n_images,
+        n_requests=n_requests,
     )
+    return None if usd is None else usd * USD_TO_EUR
 
 
 def audio_cost_usd(model: str, duration_seconds: float) -> float:

@@ -1,3 +1,4 @@
+# AUDITED-2026-09-22 (orkoprox-cost-usd-dritter-zustand): Tiefen-Audit, Datei vollstaendig gelesen.
 from __future__ import annotations
 
 import pytest
@@ -60,7 +61,7 @@ def test_ovh_provider_capability_matrix() -> None:
 
 def test_ovh_pricing_module_has_all_known_models() -> None:
     """Pricing-Map muss alle Default-Modelle aus config.py kennen, sonst
-    werden Token-Counter mit cost=0 fuer Live-Calls geschrieben."""
+    werden Token-Counter als nicht messbar markiert."""
     from app.providers.ovh_pricing import OVH_MODEL_PRICING_USD
 
     expected = {
@@ -85,7 +86,7 @@ def test_ovh_pricing_cost_calculation() -> None:
     eur = cost_eur("Mistral-Small-3.2-24B-Instruct-2506", 1_000_000, 1_000_000)
     assert 0.36 < eur < 0.38
 
-    assert cost_usd("Unknown-Model", 1000, 1000) == 0.0
+    assert cost_usd("Unknown-Model", 1000, 1000) is None
 
 
 def test_parse_capability_overrides_reads_json_map() -> None:

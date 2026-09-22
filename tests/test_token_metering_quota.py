@@ -1,3 +1,4 @@
+# AUDITED-2026-09-22 (orkoprox-cost-usd-dritter-zustand): Tiefen-Audit, Datei vollstaendig gelesen.
 """Tests fuer Soft-Warn/Hard-Limit-Quota-Status (Enterprise-Grade Metering).
 
 Wir testen drei Pfade:
@@ -107,6 +108,21 @@ class TestBuildUsageHeaders:
         headers = svc.build_usage_headers(cfg, usage)
         assert headers["X-Orkoprox-Cost-USD-Today"] == "0.4100"
         assert headers["X-Orkoprox-Cost-EUR-Today"] == "0.3772"
+
+    def test_unpriced_cost_headers_show_not_measurable(self) -> None:
+        svc = self._service()
+        cfg = KeyConfig(tenant_id="ovh-tenant", daily_token_limit=1_000_000)
+        usage = DailyUsage(
+            total_tokens=2_000,
+            cost_micro_usd=410,
+            unpriced_request_count=1,
+        )
+        headers = svc.build_usage_headers(cfg, usage, monthly=usage)
+        assert headers["X-Orkoprox-Cost-USD-Today"] == "nicht messbar"
+        assert headers["X-Orkoprox-Cost-EUR-Today"] == "nicht messbar"
+        assert headers["X-Orkoprox-Unpriced-Requests-Today"] == "1"
+        assert headers["X-Orkoprox-Cost-USD-Month"] == "nicht messbar"
+        assert headers["X-Orkoprox-Unpriced-Requests-Month"] == "1"
 
     def test_warn_status_at_80_percent(self) -> None:
         svc = self._service()
