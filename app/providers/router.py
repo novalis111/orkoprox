@@ -879,6 +879,52 @@ class ProviderRegistry:
             "unknown model" in haystack
         )
 
+    def _should_try_intra_provider_model_fallback(
+        self,
+        candidate_provider: str,
+        attempted_model: str,
+        route_key: str,
+        exc: ProviderError,
+    ) -> bool:
+        """Same-provider model swap on a transient upstream failure (Vorfall
+        2026-09-24, OVH ring-balancer 502 "failure to get a peer from the
+        ring-balancer" on Mistral-Small-3.2-24B while gpt-oss-120b/Llama-3.3-70B/
+        Mistral-Nemo on the SAME OVH account stayed healthy).
+
+        OVH AI Endpoints run each model on its own upstream pool; one pool can
+        502/503 while sibling pools on the same key are fine. Before this,
+        `_configured_fallback_model` (MODEL_ALIAS_FALLBACK_<TIER>) only ever
+        fired when the fallback CHAIN moved to a different provider — a
+        same-provider outage with no second provider configured (the default:
+        `fallback_providers_chat = "ovh"`, no secondary) had nothing to fall
+        back to and the request just failed after `provider_max_retries`
+        retries against the SAME broken model/pool.
+
+        Reuses the existing `fallback_<tier>` config surface instead of adding
+        a new one — an operator can point `MODEL_ALIAS_FALLBACK_CHAT` at
+        another `ovh/<model>` (no new secret/provider needed, still OVH/EU
+        only — G-NO-US-PROVIDER) OR at a genuine secondary provider; either
+        way this method only decides WHETHER to swap, `_configured_fallback_model`
+        already resolves WHICH model correctly for both cases.
+
+        Deliberately narrow: only retryable, non-payload-validation errors
+        (5xx/timeout/network — the same class `_start_cooldown` treats as a
+        provider problem, not a broken request) trigger the swap. A 4xx from
+        the client's own bad payload would fail identically on the fallback
+        model too, so swapping would just waste a second round-trip.
+        """
+        if not exc.retryable:
+            return False
+        provider_status = (
+            (exc.details or {}).get("provider_status")
+            if isinstance(exc.details, dict)
+            else None
+        )
+        if provider_status in self._PAYLOAD_ERROR_STATUSES:
+            return False
+        fallback_model = self._configured_fallback_model(candidate_provider, route_key)
+        return bool(fallback_model) and fallback_model != attempted_model
+
     async def _run_with_retry(
         self, provider: BaseProvider, fn_name: str, *args: Any, **kwargs: Any
     ):
@@ -1185,6 +1231,71 @@ class ProviderRegistry:
                             policy=retry_policy,
                         )
                         return provider.name, fallback_model, data, route_debug
+                    except ProviderError as retry_exc:
+                        exc = retry_exc
+                elif self._should_try_intra_provider_model_fallback(
+                    candidate, candidate_model, route.route_key, exc
+                ):
+                    fallback_model = self._configured_fallback_model(candidate, route.route_key)
+                    retry_payload = dict(candidate_payload)
+                    retry_payload["model"] = fallback_model
+                    retry_payload, retry_policy = self._apply_model_policy(
+                        fallback_model, retry_payload, ctx=ctx
+                    )
+                    retry_policy["intra_provider_model_fallback_from"] = candidate_model
+                    retry_policy["intra_provider_model_fallback_to"] = fallback_model
+                    retry_policy["intra_provider_model_fallback_reason"] = exc.code
+                    log_event(
+                        logger,
+                        "route_candidate_attempt",
+                        request_id=ctx.request_id,
+                        stream=False,
+                        raw_model=raw_model,
+                        resolved_provider=provider_name,
+                        resolved_model=resolved_model,
+                        fallback_chain=fallback_chain,
+                        candidate_provider=candidate,
+                        candidate_model=fallback_model,
+                        policy=retry_policy,
+                    )
+                    try:
+                        data = await self._run_with_retry(
+                            provider, "chat_completions", retry_payload, ctx
+                        )
+                        # Same guards as the primary success path (lift
+                        # reasoning-only content, then check for empty) — the
+                        # configured fallback model could itself be a
+                        # reasoning model, so this must not skip either check.
+                        self._lift_reasoning_to_content(data)
+                        if not self._is_empty_content(data):
+                            route_debug = {
+                                "raw_model": raw_model,
+                                "resolved_provider": provider_name,
+                                "resolved_model": resolved_model,
+                                "fallback_chain": fallback_chain,
+                                "required_capabilities": required_capabilities.as_list(),
+                            }
+                            log_event(
+                                logger,
+                                "route_candidate_success",
+                                request_id=ctx.request_id,
+                                stream=False,
+                                raw_model=raw_model,
+                                resolved_provider=provider_name,
+                                resolved_model=resolved_model,
+                                selected_provider=provider.name,
+                                selected_model=fallback_model,
+                                fallback_chain=fallback_chain,
+                                policy=retry_policy,
+                            )
+                            return provider.name, fallback_model, data, route_debug
+                        exc = ProviderError(
+                            f"{candidate}/{fallback_model} returned empty content"
+                            " (intra-provider fallback)",
+                            status_code=502,
+                            code="empty_content",
+                            retryable=True,
+                        )
                     except ProviderError as retry_exc:
                         exc = retry_exc
                 last_error = exc
