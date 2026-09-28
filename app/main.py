@@ -1,3 +1,4 @@
+# AUDITED-PARTIAL-2026-09-28 (agy-orkoprox-whisper-params-durchreichen-0928): nur die Kernpfade geprueft.
 from __future__ import annotations
 
 import asyncio
@@ -1973,7 +1974,15 @@ async def audio_transcriptions(
         resolved_model = model
 
     try:
-        text, ovh_data = await _whisper_ovh(audio_bytes, file, language, resolved_model)
+        text, ovh_data = await _whisper_ovh(
+            audio_bytes,
+            file,
+            language,
+            resolved_model,
+            prompt=prompt,
+            temperature=temperature,
+            response_format=response_format,
+        )
 
         if api_key and metering_service.enabled:
             try:
@@ -2036,17 +2045,32 @@ async def _whisper_ovh(
     file: UploadFile,
     language: str | None,
     model: str,
+    *,
+    prompt: str | None = None,
+    temperature: float = 0.0,
+    response_format: str = "json",
 ) -> tuple[str, dict[str, Any]]:
     """Transcribe via OVH AI Endpoints Whisper (pay-per-second, EU-DC).
 
     OVH-Endpoint: POST /v1/audio/transcriptions (multipart/form-data).
     Returns: (text, full_response_dict) — full_dict enthaelt language,
     duration, words[], segments[], usage etc. fuer verbose_json-Format.
+
+    Optionale Felder werden nur gesendet, wenn sie gesetzt bzw. von ihrem
+    OpenAI-Default abweichen, um leere/null-Felder im OVH-Request zu vermeiden:
+      - prompt: nur senden wenn nicht None
+      - temperature: nur senden wenn != 0.0 (OpenAI-Default)
+      - response_format: immer senden (OVH unterstuetzt verbose_json)
     """
     url = f"{settings.ovh_base_url.rstrip('/')}/audio/transcriptions"
     form_data: dict[str, str] = {"model": model}
     if language:
         form_data["language"] = language
+    if prompt is not None:
+        form_data["prompt"] = prompt
+    if temperature != 0.0:
+        form_data["temperature"] = str(temperature)
+    form_data["response_format"] = response_format
 
     # Großzügig dimensioniert: 600s Timeout fuer lange Aufnahmen
     timeout = httpx.Timeout(600.0, connect=10.0)
