@@ -201,7 +201,7 @@ def _ids(payload: dict[str, Any]) -> set[str]:
 
 def test_models_payload_has_no_phantom_ovh_models_when_live(client: Any) -> None:
     """Kernbeweis: jede `ovh/<id>`-Zeile steht im Live-Katalog, Abgaenge fehlen."""
-    import app.main as main
+    from app import main
 
     live = frozenset(
         {
@@ -230,7 +230,7 @@ def test_models_payload_has_no_phantom_ovh_models_when_live(client: Any) -> None
 
 
 def test_models_payload_hides_aliases_whose_target_is_gone(client: Any) -> None:
-    import app.main as main
+    from app import main
 
     live = frozenset({"Mistral-Nemo-Instruct-2407"})  # gpt-oss-120b fehlt bewusst
     payload = main._build_models_payload(CatalogSnapshot("live", live, time.time(), 1.0, None))
@@ -242,7 +242,7 @@ def test_models_payload_hides_aliases_whose_target_is_gone(client: Any) -> None:
 
 
 def test_models_payload_without_live_state_is_labelled_unverified(client: Any) -> None:
-    import app.main as main
+    from app import main
 
     payload = main._build_models_payload(None)
     assert payload["orkoprox_catalog"]["status"] == "unverified"
@@ -254,7 +254,7 @@ def test_models_payload_without_live_state_is_labelled_unverified(client: Any) -
 
 
 def test_models_endpoint_reports_catalog_headers(client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    import app.main as main
+    from app import main
 
     upstream = _Upstream(LIVE_IDS)
     live_catalog = OvhLiveCatalog(

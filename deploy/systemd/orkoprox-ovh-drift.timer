@@ -1,0 +1,11 @@
+[Unit]
+Description=orkoprox OVH-Modell-Drift-Wache taeglich (Rotting-Part ovh-model-cheatsheet, Limit 14 Tage)
+
+[Timer]
+# Taeglich 04:40 lokal: nach dem Ablauf-Waechter (04:10), vor dem Arbeitstag.
+OnCalendar=*-*-* 04:40:00
+Persistent=true
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

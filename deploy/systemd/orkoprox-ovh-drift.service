@@ -1,0 +1,21 @@
+[Unit]
+Description=orkoprox OVH-Modell-Drift-Wache — Live-Liste gegen Katalog, Aliase, Cheatsheet und Probeaufrufe
+Documentation=file:///home/ingo/daten/Projekte/40-tools/orkoprox/scripts/ovh_modell_drift.py
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Installation (nach Integration, Pfade zeigen auf den Haupt-Checkout, nicht auf einen Worktree):
+#   cp deploy/systemd/orkoprox-ovh-drift.{service,timer} ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now orkoprox-ovh-drift.timer
+# Client-Key (ein orkoprox-API-Key mit Zugriff auf alle Aliase) liegt NICHT im Repo:
+#   ~/orko/secrets/orkoprox-drift.env  mit der Zeile  ORKOPROX_API_KEY=<key>  (chmod 600)
+EnvironmentFile=-%h/orko/secrets/orkoprox-drift.env
+WorkingDirectory=/home/ingo/daten/Projekte/40-tools/orkoprox
+ExecStart=/home/ingo/daten/Projekte/40-tools/orkoprox/.venv/bin/python scripts/ovh_modell_drift.py --orkoprox-url https://llm.true-code.de --melden --bump
+TimeoutStartSec=600
+# Exit 1 (Drift) und 3 (nicht pruefbar) sind das Ergebnis und schon per orko_melden.sh gemeldet,
+# kein Dienstfehler:
+SuccessExitStatus=0 1 3
+Nice=10

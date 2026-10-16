@@ -135,6 +135,24 @@ OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
         "prompt": 0.0, "completion": 0.0,
         "image": 0.0, "request": 0.0,
     },
+    # Text-to-Speech (NVIDIA Riva): seit 2026-09-18 bei OVH, Preis live 0 (Drift-Wache
+    # meldete sie am 2026-10-16 als Neuzugang). Kein Alias, kein Chat-Modell.
+    "nvr-tts-de-de": {
+        "prompt": 0.0, "completion": 0.0,
+        "image": 0.0, "request": 0.0,
+    },
+    "nvr-tts-en-us": {
+        "prompt": 0.0, "completion": 0.0,
+        "image": 0.0, "request": 0.0,
+    },
+    "nvr-tts-es-es": {
+        "prompt": 0.0, "completion": 0.0,
+        "image": 0.0, "request": 0.0,
+    },
+    "nvr-tts-it-it": {
+        "prompt": 0.0, "completion": 0.0,
+        "image": 0.0, "request": 0.0,
+    },
     # Image-Generation: aktuell kostenlos (SDXL kostenfrei seit W3-Pre).
     "stable-diffusion-xl-base-v10": {
         "prompt": 0.0, "completion": 0.0,

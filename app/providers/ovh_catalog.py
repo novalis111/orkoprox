@@ -177,19 +177,25 @@ class OvhLiveCatalog:
             "stale", self._ids, self._fetched_at, age, self._last_error or "TTL abgelaufen"
         )
 
+    def _fresh(self, now: float) -> bool:
+        """Letzter Abruf war erfolgreich und liegt innerhalb des TTL."""
+        return (
+            self._fetched_at is not None
+            and self._last_error is None
+            and now - self._fetched_at <= self._ttl
+        )
+
     async def snapshot(self, *, force: bool = False) -> CatalogSnapshot:
         if not self._enabled:
             return _unverified("Live-Katalog abgeschaltet (OVH_CATALOG_LIVE_ENABLED=false)")
         now = time.time()
-        if not force and self._fetched_at is not None and self._last_error is None:
-            if now - self._fetched_at <= self._ttl:
-                return self._snapshot(now)
+        if not force and self._fresh(now):
+            return self._snapshot(now)
         async with self._lock:
             now = time.time()
             if not force:
-                if self._fetched_at is not None and self._last_error is None:
-                    if now - self._fetched_at <= self._ttl:
-                        return self._snapshot(now)
+                if self._fresh(now):
+                    return self._snapshot(now)
                 if (
                     self._failed_at is not None
                     and now - self._failed_at < self._RETRY_AFTER_FAILURE_S
