@@ -33,6 +33,29 @@ override the built-in defaults.
 | `FALLBACK_PROVIDERS` | `ovh` | Comma-separated fallback chain |
 | `PRODUCTION_ALLOWED_PROVIDERS` | _(optional)_ | If set, only these providers may be primary in production |
 | `MODEL_ALIAS_*` | _(see .env.example)_ | Map a tier/task alias to a `provider/model` |
+| `OVH_CATALOG_LIVE_ENABLED` | `true` | Check the model list against the provider's live `/v1/models` (see below) |
+| `OVH_CATALOG_TTL_SECONDS` | `300` | How long a fetched live model list is trusted |
+| `OVH_CATALOG_TIMEOUT_SECONDS` | `4.0` | Timeout for the live model-list fetch |
+
+### Live model catalog & retired models
+
+`GET /v1/models` only lists models the provider currently serves. orkoprox
+fetches the provider's live list (cached for `OVH_CATALOG_TTL_SECONDS`) and the
+response carries an `orkoprox_catalog` object plus the headers
+`X-Orkoprox-Catalog-Status` (`live` / `stale` / `unverified`) and
+`X-Orkoprox-Catalog-Age-Seconds`. If the provider is unreachable the last known
+list is served as `stale` with its age; an empty answer is never reported as OK.
+Aliases whose target has disappeared are reported under `unavailable_aliases`.
+
+A model the provider has retired is not answered with a 404: requests for it are
+redirected to a documented successor (`OVH_DEPRECATED_MODELS` in
+`app/providers/ovh_catalog.py`) and the response carries
+`X-Orkoprox-Model-Deprecated: <requested>; successor=<new>; since=<date>`.
+
+`scripts/ovh_modell_drift.py` compares the live list against the price table,
+the alias map, the retired-model table and the model cheatsheet, and probes the
+aliases (exit 0 = clean, 1 = drift, 3 = not verifiable). A daily systemd user
+timer is provided in `deploy/systemd/orkoprox-ovh-drift.{service,timer}`.
 
 ## Limits, budgets & guardrails
 

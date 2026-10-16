@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Honest model catalog** — `GET /v1/models` is checked against the provider's
+  live model list (TTL cache, `OVH_CATALOG_*`); the response reports
+  `orkoprox_catalog` (status `live`/`stale`/`unverified`, age, unavailable
+  aliases) and `X-Orkoprox-Catalog-*` headers. Never an empty list reported as OK.
+- **Retired models redirect instead of 404** — Qwen3-32B, Llama-3.1-8B-Instruct,
+  Mistral-7B-Instruct-v0.3 and Qwen3-Coder-30B-A3B-Instruct are answered by a
+  successor with `X-Orkoprox-Model-Deprecated` (chat, streaming and `/v1/responses`).
+- **Drift watch** — `scripts/ovh_modell_drift.py` (exit 0/1/3, `--fix-vorschlag`)
+  plus a daily systemd user timer in `deploy/systemd/`.
+
+### Changed
+- `reason_mid` now points to `gpt-oss-120b` (the former Qwen3-32B is retired);
+  `chat_template_kwargs` is stripped for OVH (the endpoint rejects it with 400);
+  Qwen3.x thinking models get a generous `max_tokens` floor.
+
 ## [0.2.0]
 
 Provider passthrough, reasoning-model handling, cross-provider failover, and the
