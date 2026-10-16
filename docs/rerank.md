@@ -13,8 +13,8 @@ working unchanged.
 
 | Strategy | What it does | Typical latency (30 docs) | Notes |
 |---|---|---|---|
-| `embedding_hq` | Cosine between an *instructed* query embedding and document embeddings (`bge-multilingual-gemma2`) | ~0.2–0.4 s warm | Best measured quality. Runs only when the document vectors are (almost) all cached; otherwise it steps aside instantly (`cold_cache`) and warms the cache in the background. |
-| `embedding` | Same with `bge-m3`, computes missing vectors synchronously | ~0.5 s cold, ~0.1 s warm | Fast and cheap; the cold-path workhorse. |
+| `embedding_hq` | Cosine between an *instructed* query embedding and document embeddings (`bge-multilingual-gemma2`) | ~0.3 s warm (p95 ~0.7 s) | Best measured quality. Runs only when the document vectors are (almost) all cached; otherwise it steps aside instantly (`cold_cache`) and warms the cache in the background. |
+| `embedding` | Same with `bge-m3`, computes missing vectors synchronously | ~0.2–0.5 s cold | Fast and cheap; the cold-path workhorse. |
 | `llm` | Listwise grading (0–3) of the top 12 documents by a provider chat model | ~2 s | Opt-in. Measured *not* better than `embedding_hq`. |
 | `embedding_llm` | `embedding` over all documents, `llm` on the top 12 | ~2.7 s | Opt-in. Falls back to the embedding result (`partial_fallback`). |
 | `cross_encoder` | Self-hosted TEI sidecar (`bge-reranker-v2-m3`, ONNX, CPU) | 0.45–0.9 s **per document** | Only if `RERANKER_ENABLED=true`. Not recommended on CPU-only hosts. |
@@ -56,6 +56,15 @@ running after `RERANK_EMBEDDING_HEDGE_MS` (default 1000) is sent a second time
 (log `rerank_embedding_hedged`). This cuts the provider's latency tail, which
 otherwise eats the whole budget (one cold request of 24 documents took 2.5 s
 in the golden run without hedging).
+
+## Measured (2026-10-16, OVH, local orkoprox, client timeout 4 s)
+
+| | Before (CPU TEI sidecar, live) | After (default chain) |
+|---|---|---|
+| 5–30 docs × 120/480 tokens, 4 reps each | 15/32 HTTP 504; with a 4 s client timeout 27/32 failed; 30 × 480: 4/4 failed | 0/32 failed cold, 0/32 warm; p95 0.45 s cold / 0.69 s warm |
+| Golden set (47 queries, pool ≤ 30) | — | 0/47 failed cold and warm; p95 0.58 s cold / 0.41 s warm |
+| nDCG@5 / MRR@10 (45 graded queries) | fusion order without rerank: 0.915 / 0.924 | 0.978 / 0.989 |
+| Cost per 1000 rerank requests | 0 € marginal (self-hosted, ~16 GiB RSS at warm-up) | ≈ €0.004 cold, ≈ €0.0003–0.0006 warm |
 
 ## Latency budget
 
