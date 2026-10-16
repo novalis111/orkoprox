@@ -100,23 +100,70 @@ def estimate_tokens(text: str) -> int:
     return len(text) // 4
 
 
-def truncate_text(text: str, max_tokens: int, *, ellipsis: bool = False) -> tuple[str, bool]:
-    """Kuerzt ``text`` auf ``max_tokens`` Tokens (Zeichen = Tokens*4).
+_QUERY_TERM = re.compile(r"[\w-]{4,}", re.UNICODE)
+_MAX_TERM_POSITIONS = 200
 
-    Schnitt an der Wortgrenze (sofern sie nicht mehr als die Haelfte des
-    Limits kostet), optional mit angehaengtem "…". Rueckgabe:
-    ``(text, wurde_gekuerzt)``.
-    """
-    limit = max(1, int(max_tokens)) * 4
+
+def _head_cut(text: str, limit: int) -> str:
+    """Schnitt auf ``limit`` Zeichen an der Wortgrenze (wenn sie <= Haelfte kostet)."""
     if len(text) <= limit:
-        return text, False
+        return text
     cut = text[:limit]
     if not text[limit].isspace():
         boundary = max(cut.rfind(" "), cut.rfind("\n"), cut.rfind("\t"))
         if boundary > limit // 2:
             cut = cut[:boundary]
-    cut = cut.rstrip()
-    return (cut + "…" if ellipsis else cut), True
+    return cut.rstrip()
+
+
+def _best_window_start(lowered: str, terms: set[str], floor: int, window: int) -> int | None:
+    """Start des Fensters (ab ``floor``) mit den meisten verschiedenen Frage-Termen."""
+    positions = sorted({m.start() for t in terms for m in re.finditer(re.escape(t), lowered)})
+    best_start: int | None = None
+    best_hits = 0
+    for pos in positions[:_MAX_TERM_POSITIONS]:
+        if pos < floor:
+            continue
+        start = max(floor, pos - window // 4)
+        span = lowered[start : start + window]
+        hits = sum(1 for t in terms if t in span)
+        if hits > best_hits:
+            best_hits, best_start = hits, start
+    return best_start
+
+
+def truncate_text(
+    text: str, max_tokens: int, *, query: str = "", ellipsis: bool = False
+) -> tuple[str, bool]:
+    """Kuerzt ``text`` auf ``max_tokens`` Tokens (Zeichen = Tokens*4).
+
+    Ohne ``query``: Kopfschnitt an der Wortgrenze. Mit ``query``
+    (query-zentriert, wie lc ``fit_passage``): ein Viertel des Budgets fuer den
+    Kopf (Titel/Einleitung), der Rest fuer das Fenster mit den meisten
+    Frage-Termen (>= 4 Zeichen) hinter dem Kopf — ein Treffer tief im Chunk
+    geht so nicht beim Kuerzen verloren. Findet sich kein Term hinter dem Kopf,
+    bleibt es beim Kopfschnitt. Optional mit "…". Rueckgabe:
+    ``(text, wurde_gekuerzt)``.
+    """
+    limit = max(1, int(max_tokens)) * 4
+    if len(text) <= limit:
+        return text, False
+    marker = "…" if ellipsis else ""
+    terms = {m.group(0).lower() for m in _QUERY_TERM.finditer(query)} if query else set()
+    head_chars = limit // 4
+    window_chars = limit - head_chars - 3
+    start = (
+        _best_window_start(text.lower(), terms, head_chars, window_chars)
+        if terms and window_chars > 0
+        else None
+    )
+    if start is None:
+        return _head_cut(text, limit) + marker, True
+    start = min(start, max(head_chars, len(text) - window_chars))
+    head = text[:head_chars].rstrip()
+    window = text[start : start + window_chars].strip()
+    tail = marker if start + window_chars < len(text) else ""
+    return f"{head} … {window}{tail}", True
 
 
 def _sigmoid(x: float) -> float:
@@ -572,7 +619,9 @@ class LlmStrategy(RerankStrategy):
         for i, doc in enumerate(pool):
             # Eine Passage = eine Zeile, damit das "[i] …"-Format eindeutig bleibt.
             flat = " ".join(doc.split())
-            text, _ = truncate_text(flat, int(s.rerank_llm_doc_tokens), ellipsis=True)
+            text, _ = truncate_text(
+                flat, int(s.rerank_llm_doc_tokens), query=query, ellipsis=True
+            )
             lines.append(f"[{i}] {text}")
         user = f"Frage: {query}\n\nPassagen:\n" + "\n".join(lines)
         max_tokens = 8 * len(pool) + 32
@@ -897,7 +946,7 @@ class RerankEngine:
         texts: list[str] = []
         truncated_documents = 0
         for doc in documents:
-            text, was_truncated = truncate_text(doc, doc_tokens)
+            text, was_truncated = truncate_text(doc, doc_tokens, query=query)
             texts.append(text)
             truncated_documents += int(was_truncated)
 

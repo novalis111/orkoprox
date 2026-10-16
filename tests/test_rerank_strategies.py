@@ -249,6 +249,24 @@ def test_truncate_text_word_boundary_and_ellipsis() -> None:
     assert truncate_text("kurz", 16) == ("kurz", False)
 
 
+def test_truncate_text_query_window_keeps_deep_hit() -> None:
+    # Treffer tief im Chunk: ein Kopfschnitt verliert ihn, das Query-Fenster nicht.
+    text = "Titel Mastermind\n" + "fuellwort " * 300 + "Stornierung kostenfrei bis 14 Tage " + "rest " * 100
+    head_only, _ = truncate_text(text, 32)
+    assert "Stornierung" not in head_only
+    cut, was_truncated = truncate_text(text, 32, query="Wie funktioniert die Stornierung?", ellipsis=True)
+    assert was_truncated
+    assert cut.startswith("Titel Mastermind")
+    assert "Stornierung kostenfrei" in cut
+    assert cut.endswith("…")
+    assert len(cut) <= 32 * 4 + 4
+
+
+def test_truncate_text_query_without_deep_hit_falls_back_to_head() -> None:
+    text = "Stornierung vorne " + "fuellwort " * 300
+    assert truncate_text(text, 32, query="Stornierung") == truncate_text(text, 32)
+
+
 # ─── 3. embedding_llm ────────────────────────────────────────────────────────
 
 
