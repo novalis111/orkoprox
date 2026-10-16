@@ -1,3 +1,4 @@
+# AUDITED-2026-10-16 (orkoprox-rerank-perfekt-1016): Tiefen-Audit, Datei vollstaendig gelesen.
 """/v1/embeddings: der Router nimmt das angefragte OVH-Embedding-Modell.
 
 Befund 2026-10-16 (orkoprox-rerank-perfekt-1016): ``ProviderRegistry.embeddings``

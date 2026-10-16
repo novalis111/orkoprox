@@ -1,3 +1,4 @@
+# AUDITED-2026-10-16 (orkoprox-rerank-perfekt-1016): Tiefen-Audit, Datei vollstaendig gelesen.
 from __future__ import annotations
 
 from functools import lru_cache
@@ -551,7 +552,15 @@ class Settings(BaseSettings):
     # Settings rerank_embedding_query_prefix / _calib_center / _calib_scale
     # entfallen.
     rerank_embedding_model: str = "bge-m3"
-    rerank_embedding_batch: int = 24
+    # OVH nimmt hoechstens 25 Eingaben je Request ("batch size overflow",
+    # max 25). Kleinere Batches laufen parallel und sind schneller: bge-m3
+    # 30 x 480 Tokens p50 436 ms (24er) vs. 381 ms (12er), max 540 vs. 401 ms.
+    rerank_embedding_batch: int = 12
+    # Hedging im synchronen Embedding-Pfad: ist ein Batch nach so vielen ms
+    # nicht fertig, geht er ein zweites Mal raus (erste Antwort gewinnt).
+    # 0 = aus. Kostet nur bei Ausreissern einen doppelten Batch (Embedding-
+    # Tokens, ~0,01 USD/1M).
+    rerank_embedding_hedge_ms: int = 1000
 
     # Strategie `embedding_hq`: Modell, und wie viele Dokumente OHNE Vektor im
     # Cache sie noch synchron nachrechnen darf (darueber: rerank_cold_cache +

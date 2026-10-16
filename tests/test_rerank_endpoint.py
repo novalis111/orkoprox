@@ -1,9 +1,10 @@
+# AUDITED-2026-10-16 (orkoprox-rerank-perfekt-1016): Tiefen-Audit, Datei vollstaendig gelesen.
 """Contract tests for the /v1/rerank endpoint (Sidecar-/cross_encoder-Pfad).
 
 Diese Tests pinnen die Kette auf die Strategie ``cross_encoder`` (TEI-Sidecar,
-`reranker` provider). Die Strategien ``embedding`` / ``llm`` / ``embedding_llm``,
-Budget und Cache testet ``tests/test_rerank_strategies.py``. There are
-NO real network calls in these tests — httpx is mocked.
+`reranker` provider). Die Strategien ``embedding_hq`` / ``embedding`` / ``llm`` /
+``embedding_llm``, Budget und Cache testet ``tests/test_rerank_strategies.py``.
+There are NO real network calls in these tests — httpx is mocked.
 """
 
 from __future__ import annotations

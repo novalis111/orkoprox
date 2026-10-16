@@ -1,4 +1,4 @@
-# AUDITED-PARTIAL-2026-09-28 (agy-orkoprox-whisper-params-durchreichen-0928): nur die Kernpfade geprueft.
+# AUDITED-PARTIAL-2026-10-16 (orkoprox-rerank-perfekt-1016): nur die Kernpfade geprueft (/v1/rerank, /v1/embeddings, Fehler-Mapping).
 from __future__ import annotations
 
 import asyncio

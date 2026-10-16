@@ -70,7 +70,8 @@ See [Reranking](rerank.md) for the contract, strategies and measurements.
 | `RERANK_EMBEDDING_MODEL` | `bge-m3` | Provider embedding model of `embedding` |
 | `RERANK_EMBEDDING_HQ_MODEL` | `bge-multilingual-gemma2` | Provider embedding model of `embedding_hq` |
 | `RERANK_EMBEDDING_HQ_MAX_COLD_DOCUMENTS` | `4` | `embedding_hq` embeds at most this many uncached documents inline; more → `cold_cache` + background warm-up |
-| `RERANK_EMBEDDING_BATCH` | `24` | Inputs per embedding request (batches run in parallel) |
+| `RERANK_EMBEDDING_BATCH` | `12` | Inputs per embedding request (batches run in parallel; OVH maximum is 25) |
+| `RERANK_EMBEDDING_HEDGE_MS` | `1000` | Hedged request: a batch still running after this many ms is sent a second time, the first answer wins (`0` = off) |
 | `RERANK_VECTOR_CACHE_MAX_MB` | `256` | Document-vector cache budget (0 = off) |
 | `RERANK_VECTOR_CACHE_TTL_S` | `86400` | Document-vector TTL |
 | `RERANK_WARMUP_ENABLED` | `true` | Background warm-up for `embedding_hq` |

@@ -45,6 +45,18 @@ best separating threshold, `≥ 0.1` keeps practically all relevant documents.
   `RERANK_CACHE_TTL_S` (900), `RERANK_CACHE_MAX_ENTRIES` (20000). Listwise
   strategies only hit on an identical document list.
 
+## Provider calls
+
+OVH accepts at most 25 inputs per embedding request. orkoprox splits the
+missing documents into batches of `RERANK_EMBEDDING_BATCH` (default 12) that
+run in parallel — measured on bge-m3, 30 × 480 tokens: p50 381 ms / max 401 ms
+with 12er batches vs. 436 / 540 ms with 24er batches. A batch that is still
+running after `RERANK_EMBEDDING_HEDGE_MS` (default 1000) is sent a second time
+(hedged request); the first answer wins, the other is cancelled
+(log `rerank_embedding_hedged`). This cuts the provider's latency tail, which
+otherwise eats the whole budget (one cold request of 24 documents took 2.5 s
+in the golden run without hedging).
+
 ## Latency budget
 
 The whole chain runs under one budget: `max_latency_ms` from the request,

@@ -1,3 +1,4 @@
+# AUDITED-2026-10-16 (orkoprox-rerank-perfekt-1016): Tiefen-Audit, Datei vollstaendig gelesen.
 """Reranking: Strategie-Kette mit Latenzbudget, Score-Cache und Kennzeichnung.
 
 `/v1/rerank` ist KEIN einzelner Provider-Call mehr, sondern eine Kette von
@@ -658,6 +659,52 @@ async def _embed_chunk(
     return vectors, prompt_tokens
 
 
+async def _embed_chunk_hedged(
+    provider: Any,
+    model: str,
+    chunk: list[str],
+    ctx: ProviderRequestContext,
+    hedge_s: float,
+) -> tuple[list[list[float]], int]:
+    """``_embed_chunk`` mit Hedging gegen den OVH-Latenz-Tail.
+
+    Ist der Request nach ``hedge_s`` nicht fertig, geht derselbe Request ein
+    zweites Mal raus; die erste erfolgreiche Antwort gewinnt, der Rest wird
+    abgebrochen. Gemessen 16.10.: bge-m3 30 x 480 Tokens p50 ~0,4 s, aber
+    Ausreisser > 2 s — ohne Hedging reisst ein einziger langsamer Batch das
+    ganze Latenzbudget. ``hedge_s`` <= 0 schaltet das Hedging aus. Scheitern
+    beide, kommt der Fehler des ersten.
+    """
+    first = asyncio.ensure_future(_embed_chunk(provider, model, chunk, ctx))
+    if hedge_s <= 0:
+        return await first
+    tasks: set[asyncio.Future[tuple[list[list[float]], int]]] = {first}
+    try:
+        done, _ = await asyncio.wait(tasks, timeout=hedge_s)
+        if done:
+            return first.result()
+        log_event(
+            logger,
+            "rerank_embedding_hedged",
+            request_id=ctx.request_id,
+            model=model,
+            n_inputs=len(chunk),
+            hedge_ms=int(hedge_s * 1000),
+        )
+        tasks.add(asyncio.ensure_future(_embed_chunk(provider, model, chunk, ctx)))
+        pending = set(tasks)
+        while pending:
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                if task.exception() is None:
+                    return task.result()
+        return first.result()  # beide gescheitert → Fehler des ersten
+    finally:
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+
+
 class EmbeddingStrategy(RerankStrategy):
     """Kosinus zwischen Query- und Dokument-Embeddings (OVH, Default bge-m3).
 
@@ -735,13 +782,15 @@ class EmbeddingStrategy(RerankStrategy):
         self._before_embedding(missing, ctx)
 
         batch = max(1, int(s.rerank_embedding_batch))
+        hedge_s = max(0, int(s.rerank_embedding_hedge_ms)) / 1000.0
         # Query steht an Position 0 und damit im ersten Batch; die Instruktion
         # gehoert NUR vor die Query, nie vor Dokumente.
         inputs = [profile.render_query(query), *missing]
         chunks = [inputs[i : i + batch] for i in range(0, len(inputs), batch)]
 
         tasks = [
-            asyncio.ensure_future(_embed_chunk(provider, model, chunk, ctx)) for chunk in chunks
+            asyncio.ensure_future(_embed_chunk_hedged(provider, model, chunk, ctx, hedge_s))
+            for chunk in chunks
         ]
         try:
             parts = await asyncio.gather(*tasks)

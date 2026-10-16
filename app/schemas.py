@@ -1,3 +1,4 @@
+# AUDITED-2026-10-16 (orkoprox-rerank-perfekt-1016): Tiefen-Audit, Datei vollstaendig gelesen.
 from __future__ import annotations
 
 from typing import Any, Literal
@@ -167,7 +168,8 @@ class RerankResult(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     index: int
-    relevance_score: float
+    # null nur bei degraded=true (allow_degraded, alle Strategien gescheitert)
+    relevance_score: float | None
     document: RerankResultDocument | None = None
 
 

@@ -1,3 +1,4 @@
+# AUDITED-2026-10-16 (orkoprox-rerank-perfekt-1016): Tiefen-Audit, Datei vollstaendig gelesen.
 """Rerank-Strategien (embedding / llm / embedding_llm), Kette, Budget, Cache.
 
 Alle Tests laufen gegen einen Fake-OVH-Provider (kein Netz). Die Registry wird
@@ -57,6 +58,10 @@ class _FakeOvh(BaseProvider):
         self.embedding_models: list[str] = []
         self.chat_payloads: list[dict[str, Any]] = []
         self.embed_delay_s = 0.0
+        # Optional: Verzoegerung je Call der Reihe nach (danach embed_delay_s).
+        self.embed_delay_seq: list[float] = []
+        # Optional: Fehler je Call der Reihe nach (None = kein Fehler).
+        self.embed_error_seq: list[ProviderError | None] = []
         self.embed_error: ProviderError | None = None
         self.chat_error: ProviderError | None = None
         self.chat_reply = "0:3"
@@ -69,10 +74,12 @@ class _FakeOvh(BaseProvider):
         inputs = list(payload["input"])
         self.embedding_calls.append(inputs)
         self.embedding_models.append(str(payload["model"]))
-        if self.embed_delay_s:
-            await asyncio.sleep(self.embed_delay_s)
-        if self.embed_error is not None:
-            raise self.embed_error
+        delay = self.embed_delay_seq.pop(0) if self.embed_delay_seq else self.embed_delay_s
+        if delay:
+            await asyncio.sleep(delay)
+        error = self.embed_error_seq.pop(0) if self.embed_error_seq else self.embed_error
+        if error is not None:
+            raise error
         return {
             "object": "list",
             "model": payload["model"],
@@ -161,8 +168,8 @@ async def test_embedding_batches_30_documents() -> None:
     data = await _rerank(registry, docs)
 
     assert len(data["results"]) == 30
-    assert len(fake.embedding_calls) == 2  # 31 Eingaben → 24 + 7
-    assert all(len(call) <= 24 for call in fake.embedding_calls)
+    assert len(fake.embedding_calls) == 3  # 31 Eingaben → 12 + 12 + 7
+    assert all(len(call) <= 12 for call in fake.embedding_calls)
     assert fake.embedding_calls[0][0] == "q"
     assert sum(len(call) for call in fake.embedding_calls) == 31
 
@@ -1200,3 +1207,53 @@ async def test_llm_cut_is_query_centred() -> None:
     assert "Stornierung geht so" in centred
     user = fake.chat_payloads[0]["messages"][1]["content"]
     assert " ".join(centred.split()) in user
+
+
+# ─── Hedging im synchronen Embedding-Pfad ────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_hedge_slow_batch_is_sent_twice_and_first_answer_wins(
+    log_messages: list[str],
+) -> None:
+    registry, fake = _registry(rerank_embedding_hedge_ms=50)
+    fake.embed_delay_seq = [2.0, 0.0]  # erster Request haengt, der Hedge ist sofort da
+    t0 = time.perf_counter()
+    data = await _rerank(registry, ["far", "close", "mid"])
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 1.0
+    assert _order(data) == [1, 2, 0]
+    assert fake.embedding_calls == [["q", "far", "close", "mid"]] * 2
+    assert any("rerank_embedding_hedged" in m for m in log_messages)
+
+
+@pytest.mark.asyncio
+async def test_hedge_off_waits_for_the_single_request() -> None:
+    registry, fake = _registry(rerank_embedding_hedge_ms=0)
+    fake.embed_delay_seq = [0.2]
+    await _rerank(registry, ["far", "close"])
+    assert len(fake.embedding_calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_hedge_fast_error_is_not_hedged() -> None:
+    registry, fake = _registry(rerank_embedding_hedge_ms=50, rerank_chain="embedding")
+    fake.embed_error_seq = [ProviderError("boom", status_code=400, code="bad_request")]
+    with pytest.raises(ProviderError):
+        await _rerank(registry, ["far", "close"])
+    assert len(fake.embedding_calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_hedge_slow_first_succeeds_when_hedge_fails() -> None:
+    registry, fake = _registry(rerank_embedding_hedge_ms=50)
+    fake.embed_delay_seq = [0.2, 0.0]
+    fake.embed_error_seq = [None, ProviderError("boom", status_code=500, code="upstream_error")]
+    data = await _rerank(registry, ["far", "close"])
+    assert data["strategy"] == "embedding"
+    assert len(fake.embedding_calls) == 2
+
+
+def test_default_embedding_batch_respects_ovh_maximum() -> None:
+    s = Settings(proxy_api_keys="")
+    assert 1 <= s.rerank_embedding_batch <= 25
