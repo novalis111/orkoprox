@@ -199,6 +199,13 @@ class Settings(BaseSettings):
     # 3.5x more semantic space than bge-m3 (1024-dim) at the same price.
     ovh_embedding_model: str = "bge-multilingual-gemma2"
     ovh_embedding_dimensions: int = 3584
+    # OVH embedding models a client may request explicitly on /v1/embeddings
+    # (comma-separated, case-insensitive, with or without the `ovh/` prefix).
+    # Anything else — empty, OpenAI names like text-embedding-3-small, unknown
+    # models — falls back to ovh_embedding_model above. bge-m3 (1024-dim) and
+    # Qwen3-Embedding-8B (4096-dim) live in different vector spaces than the
+    # default, so a client asking for them must get them, never silently gemma2.
+    ovh_embedding_models: str = "bge-multilingual-gemma2,bge-m3,Qwen3-Embedding-8B"
     # Whisper: Voice-to-Text. NICHT kostenlos: OVH berechnet pro Audio-
     # Sekunde (audio_seconds-Achse, ~0.078 USD/h fuer turbo, ~0.31 USD/h
     # fuer v3 — siehe app/providers/ovh_pricing.py:OVH_AUDIO_PRICING_USD).
@@ -618,6 +625,10 @@ class Settings(BaseSettings):
                 f"({sorted(allowed)}) — boot blocked."
             )
         return self
+
+    @property
+    def ovh_embedding_model_list(self) -> list[str]:
+        return [x.strip() for x in self.ovh_embedding_models.split(",") if x.strip()]
 
     @property
     def fallback_provider_list(self) -> list[str]:

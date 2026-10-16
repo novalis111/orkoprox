@@ -1337,6 +1337,26 @@ class ProviderRegistry:
     # No US-based embedding providers (EU AI Act compliance).
     _EMBEDDING_PROVIDERS: tuple[str, ...] = ("ovh",)
 
+    def _resolve_embedding_model(self, raw_model: str) -> str:
+        """OVH embedding model for ``raw_model`` — the requested one if allowed.
+
+        Accepts ``bge-m3``, ``ovh/bge-m3`` (any OVH provider alias as prefix),
+        case-insensitive, against ``settings.ovh_embedding_model_list``. The
+        ``embed`` alias follows ``model_alias_embed``. Everything else
+        (empty, OpenAI names, unknown models) gets ``ovh_embedding_model``.
+        """
+        default = self.settings.ovh_embedding_model
+        value = (raw_model or "").strip()
+        if value.lower() == "embed":
+            value = self.settings.model_alias_embed.strip()
+        if "/" in value:
+            prefix, rest = value.split("/", 1)
+            if PROVIDER_ALIASES.get(prefix.lower()) == "ovh":
+                value = rest
+        allowed = {m.lower(): m for m in self.settings.ovh_embedding_model_list}
+        allowed.setdefault(default.lower(), default)
+        return allowed.get(value.lower(), default)
+
     async def embeddings(
         self,
         raw_model: str,
@@ -1373,7 +1393,11 @@ class ProviderRegistry:
                 continue
 
             provider = self.get_provider(candidate)
-            candidate_model = self._default_model_for_provider(candidate, is_embedding=True)
+            candidate_model = (
+                self._resolve_embedding_model(raw_model)
+                if candidate == "ovh"
+                else self._default_model_for_provider(candidate, is_embedding=True)
+            )
             candidate_payload = dict(payload)
             candidate_payload["model"] = candidate_model
 
