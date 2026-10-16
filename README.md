@@ -92,6 +92,7 @@ The `model` field accepts both raw provider model names and **tier/task aliases*
 - **Content moderation guard** — pluggable pre/post filter (fail-open configurable). Built for EU AI Act compliance.
 - **Provider quirk repair** — handles `reasoning→content` lifting, empty-content edge cases, and configurable retry/backoff so your code doesn't need to.
 - **Reasoning-model token floor** — thinking models (gpt-oss, o-series, r1, large Qwen MoE) spend tokens *reasoning* before they answer, from the same `max_tokens` budget. Too small a budget and they get cut off mid-thought, returning empty or truncated content. orkoprox raises `max_tokens` to a per-model floor for recognized reasoning models (generous headroom, never capping a larger client value), so a thinking model always has room to finish. Configurable via `REASONING_MIN_TOKENS`.
+- **Reranking without a rerank provider** — `/v1/rerank` runs a strategy chain under a latency budget: instructed provider embeddings with a document-vector cache and background warm-up, a fast embedding fallback, optional LLM listwise grading and an optional self-hosted cross-encoder. Every response says which strategy answered (`strategy`, `latency_ms`, `attempts`, `degraded`) — no silent fallback. See [docs/rerank.md](docs/rerank.md).
 - **Prometheus `/metrics`** — latency histograms, token counts, error rates, quota hits. Drop it into any existing monitoring stack.
 - **Health probes** — `/health`, `/ready`, `/v1/healthz` (deep health check with backend connectivity).
 - **Optional Telegram alerter** — notifies you when a backend goes down or latency spikes. Zero config if you don't want it.
@@ -131,7 +132,7 @@ Copy `.env.example` to `.env` and edit. All settings are environment variables.
 | `ALERT_TELEGRAM_BOT_TOKEN` | _(optional)_ | Telegram bot token for alerting |
 | `ALERT_TELEGRAM_CHAT_ID` | _(optional)_ | Telegram chat/channel ID for alerts |
 
-See `.env.example` for the full list including all `MODEL_ALIAS_*` and reranker settings.
+See `.env.example` for the full list including all `MODEL_ALIAS_*` settings; reranking (`RERANK_*`, `RERANKER_*`) is documented in [docs/configuration.md](docs/configuration.md#reranking-v1rerank) and [docs/rerank.md](docs/rerank.md).
 
 With `ADMIN_API_KEYS` set, open **`/admin`** in a browser for the built-in dashboard — live per-key budgets, provider usage, and cache hit rate. It asks for an admin key in the browser and calls the admin-plane API; nothing is embedded in the page.
 

@@ -1,7 +1,8 @@
 """Reranking: Strategie-Kette mit Latenzbudget, Score-Cache und Kennzeichnung.
 
 `/v1/rerank` ist KEIN einzelner Provider-Call mehr, sondern eine Kette von
-Strategien (`cross_encoder`, `embedding`, `llm`, `embedding_llm`). Jede
+Strategien (`cross_encoder`, `embedding`, `embedding_hq`, `llm`,
+`embedding_llm`). Jede
 Strategie bekommt Query + Dokumente und liefert pro Dokument einen auf [0,1]
 normierten Score (groesser = relevanter). Der `RerankEngine` probiert die Kette
 der Reihe nach unter einem Gesamt-Latenzbudget, kuerzt Dokumente, nutzt einen
@@ -13,13 +14,23 @@ mit 30 Dokumenten und 4 s Client-Timeout bekam 100 % Ausfall. OVH hat keinen
 Rerank-Endpoint, aber Embeddings (bge-m3, ~0,4 s fuer 20 Dokumente) und
 Chat-Modelle. Daher die Strategien `embedding` / `llm` / `embedding_llm`.
 
-# VERIFY: TEI /rerank-Vertrag (cpu-1.5).
-#   Request : {"query": str, "texts": [str], "raw_scores": bool,
-#              "return_text": bool, "truncate": bool}
-#   Response: [{"index": int, "score": float, "text": str?}, ...]
-#   Quelle: HuggingFace TEI OpenAPI-Doku. Konnte zur Implementierungszeit
-#   nicht 1:1 aus der gerenderten Doku verifiziert werden — bei einem
-#   Sidecar-Upgrade gegen die TEI-OpenAPI-Spec gegenpruefen.
+`embedding_hq` nutzt das beste Embedding-Modell (bge-multilingual-gemma2 +
+Instruktion auf der Query: nDCG@5 0,978 vs. bge-m3 0,958 vs. ohne Rerank 0,915,
+45 Golden-Fragen aus dem lc-Eval-Harness)
+und laeuft nur WARM: Dokument-Vektoren liegen im `EmbeddingVectorCache`, kalte
+Dokumente werden im Hintergrund vorgewaermt (`RerankEngine.schedule_warmup`),
+die Anfrage faellt solange auf `embedding` (bge-m3) zurueck.
+
+TEI /rerank-Vertrag (Image cpu-1.7), verifiziert 2026-10-16 gegen
+docs/openapi.json im Tag v1.7.0 von huggingface/text-embeddings-inference:
+  Request : {"query": str, "texts": [str], "raw_scores": bool = false,
+             "return_text": bool = false, "truncate": bool | null = false,
+             "truncation_direction": "right" | "left"}  (Pflicht: query, texts)
+  Response: [{"index": int, "score": float, "text": str?}, ...]
+  Fehler  : 413 Batch zu gross (--max-client-batch-size), 422 Tokenisierung,
+            424 Inferenz, 429 ueberlastet — alle landen als
+            rerank_upstream_error in der Kette (naechste Strategie).
+Bei einem Sidecar-Upgrade erneut gegen die Spec des neuen Tags pruefen.
 """
 
 from __future__ import annotations
@@ -32,8 +43,9 @@ import operator
 import re
 import time
 from abc import ABC, abstractmethod
+from array import array
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -171,13 +183,18 @@ def _sigmoid(x: float) -> float:
     return 1.0 / (1.0 + math.exp(-x))
 
 
-def _cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(map(operator.mul, a, b))
-    na = math.sqrt(sum(map(operator.mul, a, a)))
-    nb = math.sqrt(sum(map(operator.mul, b, b)))
-    if na == 0.0 or nb == 0.0:
-        return 0.0
-    return dot / (na * nb)
+def _l2_normalized(vector: Iterable[float]) -> array[float]:
+    """L2-normierter float32-Vektor. Der Nullvektor bleibt der Nullvektor."""
+    values = [float(x) for x in vector]
+    norm = math.sqrt(sum(map(operator.mul, values, values)))
+    if norm == 0.0:
+        return array("f", values)
+    return array("f", (x / norm for x in values))
+
+
+def _dot(a: Iterable[float], b: Iterable[float]) -> float:
+    """Skalarprodukt; auf normierten Vektoren = Kosinus (Nullvektor → 0.0)."""
+    return float(sum(map(operator.mul, a, b)))
 
 
 def _usage_tokens(data: dict[str, Any], fallback_chars: int = 0) -> tuple[int, int]:
@@ -245,6 +262,139 @@ class RerankScoreCache:
         return len(self._data)
 
 
+# ─── Dokument-Vektor-Cache ────────────────────────────────────────────────────
+
+
+class EmbeddingVectorCache:
+    """Prozess-lokaler Cache fuer Dokument-Embeddings (LRU + TTL + Byte-Budget).
+
+    Schluessel = ``(Modellname, sha256(Dokumenttext))``, Wert = L2-normierter
+    float32-Vektor (``array.array("f")``, 4 Byte je Komponente). Damit kostet
+    ein 3584-dimensionaler gemma2-Vektor ~14 KB statt ~100 KB als Python-Liste.
+    Zweck: Das beste Rerank-Signal (bge-multilingual-gemma2, nDCG@5 0,978) ist
+    kalt langsam (30 Dokumente ~5 s), warm aber nur ein Query-Embedding
+    (~0,2 s). Der Cache haelt deshalb die Dokument-Vektoren.
+
+    Groesse je Eintrag = ``len(vec) * 4 + _ENTRY_OVERHEAD`` Byte. Wird
+    ``max_bytes`` ueberschritten, fliegen die aeltesten Eintraege (LRU) raus.
+    ``ttl_s`` oder ``max_bytes`` <= 0 schaltet den Cache aus. Kein Lock noetig
+    (alle Zugriffe im Eventloop ohne ``await`` dazwischen). ``_clock`` ist
+    austauschbar (Tests).
+    """
+
+    _ENTRY_OVERHEAD = 64
+
+    def __init__(self, ttl_s: float, max_bytes: int) -> None:
+        self.ttl_s = ttl_s
+        self.max_bytes = max_bytes
+        self._clock: Callable[[], float] = time.monotonic
+        self._data: OrderedDict[tuple[str, str], tuple[float, array[float]]] = OrderedDict()
+        self._bytes = 0
+
+    @staticmethod
+    def make_key(model: str, text: str) -> tuple[str, str]:
+        return model, hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
+
+    @classmethod
+    def _entry_size(cls, vector: array[float]) -> int:
+        return len(vector) * 4 + cls._ENTRY_OVERHEAD
+
+    @property
+    def enabled(self) -> bool:
+        return self.ttl_s > 0 and self.max_bytes > 0
+
+    @property
+    def bytes_used(self) -> int:
+        return self._bytes
+
+    def get_by_key(self, key: tuple[str, str]) -> array[float] | None:
+        if not self.enabled:
+            return None
+        entry = self._data.get(key)
+        if entry is None:
+            return None
+        expires_at, vector = entry
+        if expires_at <= self._clock():
+            self._data.pop(key, None)
+            self._bytes -= self._entry_size(vector)
+            return None
+        self._data.move_to_end(key)
+        return vector
+
+    def get(self, model: str, text: str) -> array[float] | None:
+        return self.get_by_key(self.make_key(model, text))
+
+    def put(self, model: str, text: str, vector: Iterable[float]) -> None:
+        self.put_by_key(self.make_key(model, text), vector)
+
+    def put_by_key(self, key: tuple[str, str], vector: Iterable[float]) -> None:
+        if not self.enabled:
+            return
+        normed = _l2_normalized(vector)
+        size = self._entry_size(normed)
+        if size > self.max_bytes:
+            return  # passt auch allein nicht ins Budget
+        old = self._data.pop(key, None)
+        if old is not None:
+            self._bytes -= self._entry_size(old[1])
+        self._data[key] = (self._clock() + self.ttl_s, normed)
+        self._bytes += size
+        while self._bytes > self.max_bytes and self._data:
+            _, (_, evicted) = self._data.popitem(last=False)
+            self._bytes -= self._entry_size(evicted)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
+# ─── Embedding-Profile (Query-Instruktion + Kalibrierung je Modell) ───────────
+
+
+@dataclass(frozen=True)
+class EmbeddingProfile:
+    """Modellspezifische Rerank-Parameter fuer die Embedding-Strategien.
+
+    ``query_template`` wird NUR auf die Query angewandt (Platzhalter
+    ``{query}``, per ``str.replace`` — Queries koennen geschweifte Klammern
+    enthalten), nie auf Dokumente. ``calib_center`` / ``calib_scale``
+    kalibrieren den Kosinus auf [0,1]: ``sigmoid((cos - center) / scale)``.
+    """
+
+    query_template: str
+    calib_center: float
+    calib_scale: float
+
+    def render_query(self, query: str) -> str:
+        return self.query_template.replace("{query}", query)
+
+
+# Retrieval-Instruktion im Wortlaut der Modellkarten (bge-multilingual-gemma2,
+# Qwen3-Embedding). Gemessen (45 Golden-Fragen, gemma2): ohne Instruktion
+# nDCG@5 0,936, mit dieser 0,978 — eine domaenenspezifische Instruktion brachte
+# nur +0,005 und waere nicht fuer alle Konsumenten gueltig.
+_INSTRUCT_TEMPLATE = (
+    "Instruct: Given a web search query, retrieve relevant passages that answer "
+    "the query\nQuery: {query}"
+)
+
+# Kalibrierung aus dem Golden-Set (54 relevante, 999 irrelevante Paare je
+# Modell): center/scale so, dass 0,5 die beste Trennkante ist und >= 0,1
+# praktisch alle relevanten Dokumente behaelt (gemma2: 53/54, bge-m3: 54/54).
+# Qwen3-Embedding-8B ist NICHT kalibriert (Default-Werte; als Rerank-Modell zu
+# langsam: p95 ~41 s fuer 30 Dokumente). Schluessel = Modellname in lowercase.
+_EMBEDDING_PROFILES: dict[str, EmbeddingProfile] = {
+    "bge-m3": EmbeddingProfile("{query}", 0.478, 0.02),
+    "bge-multilingual-gemma2": EmbeddingProfile(_INSTRUCT_TEMPLATE, 0.281, 0.05),
+    "qwen3-embedding-8b": EmbeddingProfile(_INSTRUCT_TEMPLATE, 0.5, 0.08),
+}
+_DEFAULT_EMBEDDING_PROFILE = EmbeddingProfile("{query}", 0.5, 0.08)
+
+
+def embedding_profile(model: str) -> EmbeddingProfile:
+    """Profil fuer ``model`` (case-insensitive); unbekannt → Default-Profil."""
+    return _EMBEDDING_PROFILES.get((model or "").strip().lower(), _DEFAULT_EMBEDDING_PROFILE)
+
+
 # ─── Strategie-Interface ──────────────────────────────────────────────────────
 
 
@@ -276,9 +426,17 @@ class RerankStrategy(ABC):
     # True: der Score eines Dokuments haengt nicht von den uebrigen Dokumenten ab
     # (echte Cache-Teiltreffer moeglich). False: listwise — Cache nur bei Vollhit.
     partial_cache: bool = False
+    # True: zu lange Dokumente werden query-zentriert gekuerzt (Kopf + Fenster
+    # um die Frage-Terme). False: query-unabhaengiger Kopfschnitt — Pflicht fuer
+    # Strategien mit Dokument-Vektor-Cache, sonst ergibt dasselbe Dokument je
+    # Query einen anderen Text und der Cache trifft nie.
+    query_centred_cut: bool = True
 
-    def __init__(self, registry: Any) -> None:
+    def __init__(self, registry: Any, engine: RerankEngine | None = None) -> None:
         self._registry = registry
+        # Optional: Zugriff auf Vektor-Cache und Warm-up der Engine. Ohne Engine
+        # (direkte Konstruktion, Tests) gibt es keinen Vektor-Cache.
+        self._engine = engine
 
     @property
     def settings(self) -> Any:
@@ -374,7 +532,7 @@ class RerankerProvider(BaseProvider):
         timeout_s: float,
     ) -> list[float]:
         """Ein TEI-Request: Score je Text (Reihenfolge wie ``texts``, [0,1])."""
-        # TEI-Rerank-Request — siehe # VERIFY oben.
+        # TEI-Rerank-Request — Vertrag siehe Modul-Docstring (v1.7.0 verifiziert).
         tei_body: dict[str, Any] = {
             "query": query,
             "texts": list(texts),
@@ -480,11 +638,42 @@ class CrossEncoderStrategy(RerankStrategy):
 # ─── Strategie 2: Embedding-Kosinus (OVH) ─────────────────────────────────────
 
 
+async def _embed_chunk(
+    provider: Any, model: str, chunk: list[str], ctx: ProviderRequestContext
+) -> tuple[list[list[float]], int]:
+    """Ein OVH-Embedding-Request: ``(Vektoren in Eingabereihenfolge, prompt_tokens)``."""
+    try:
+        data = await provider.embeddings({"model": model, "input": chunk}, ctx)
+    except ProviderError as exc:
+        raise map_provider_error(exc) from exc
+    rows = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or len(rows) != len(chunk):
+        raise _upstream_error("embedding response does not match request size")
+    try:
+        ordered = sorted(rows, key=lambda r: int(r.get("index", 0)))
+        vectors = [[float(x) for x in r["embedding"]] for r in ordered]
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        raise _upstream_error("malformed embedding response") from exc
+    prompt_tokens, _ = _usage_tokens(data, fallback_chars=sum(len(c) for c in chunk))
+    return vectors, prompt_tokens
+
+
 class EmbeddingStrategy(RerankStrategy):
-    """Kosinus zwischen Query- und Dokument-Embeddings (OVH, bge-m3)."""
+    """Kosinus zwischen Query- und Dokument-Embeddings (OVH, Default bge-m3).
+
+    Scores = ``sigmoid((cos - center) / scale)`` mit dem Profil des Modells
+    (``embedding_profile``): die Query bekommt ggf. eine Instruktion
+    (Dokumente nie). Dokument-Vektoren kommen zuerst aus dem Vektor-Cache der
+    Engine; nur fehlende Dokumente + die Query gehen an OVH (Batches parallel,
+    Query in Batch 0), neue Dokument-Vektoren landen im Cache (der
+    Query-Vektor nicht). Fehlende Vektoren rechnet diese Strategie immer
+    synchron — kalt-tolerant (bge-m3: 30 Dokumente ~0,5 s p50). Ohne Engine
+    gibt es keinen Vektor-Cache.
+    """
 
     name = "embedding"
     partial_cache = True
+    query_centred_cut = False
 
     @property
     def provider_name(self) -> str:
@@ -494,12 +683,41 @@ class EmbeddingStrategy(RerankStrategy):
     def model_name(self) -> str:
         return str(self.settings.rerank_embedding_model)
 
+    @property
+    def profile(self) -> EmbeddingProfile:
+        return embedding_profile(self.model_name)
+
     def cache_tag(self) -> str:
-        s = self.settings
-        return (
-            f"embedding|{self.model_name}|{s.rerank_embedding_query_prefix}"
-            f"|{s.rerank_embedding_calib_center}|{s.rerank_embedding_calib_scale}"
-        )
+        p = self.profile
+        return f"{self.name}|{self.model_name}|{p.query_template}|{p.calib_center}|{p.calib_scale}"
+
+    def _vector_cache(self) -> EmbeddingVectorCache | None:
+        """Der Engine-Vektor-Cache, wenn es eine Engine gibt und er aktiv ist."""
+        engine = self._engine
+        if engine is None:
+            return None
+        cache = engine.vector_cache
+        return cache if cache.enabled else None
+
+    def _split_cached(
+        self, documents: list[str], vcache: EmbeddingVectorCache | None
+    ) -> tuple[dict[str, array[float]], list[str]]:
+        """``(Text -> Vektor aus dem Cache, fehlende Texte)``; Duplikate nur einmal."""
+        model = self.model_name
+        cached: dict[str, array[float]] = {}
+        missing: dict[str, None] = {}
+        for text in documents:
+            if text in cached or text in missing:
+                continue
+            vec = vcache.get(model, text) if vcache is not None else None
+            if vec is None:
+                missing[text] = None
+            else:
+                cached[text] = vec
+        return cached, list(missing)
+
+    def _before_embedding(self, missing: list[str], ctx: ProviderRequestContext) -> None:
+        """Hook vor dem Upstream-Call (``embedding_hq`` bricht hier kalt ab)."""
 
     async def score(
         self,
@@ -511,28 +729,20 @@ class EmbeddingStrategy(RerankStrategy):
         s = self.settings
         provider = self._registry.get_provider("ovh")
         model = self.model_name
+        profile = self.profile
+        vcache = self._vector_cache()
+        doc_vecs, missing = self._split_cached(documents, vcache)
+        self._before_embedding(missing, ctx)
+
         batch = max(1, int(s.rerank_embedding_batch))
-        # Query steht an Position 0 und damit im ersten Batch.
-        inputs = [f"{s.rerank_embedding_query_prefix}{query}", *documents]
+        # Query steht an Position 0 und damit im ersten Batch; die Instruktion
+        # gehoert NUR vor die Query, nie vor Dokumente.
+        inputs = [profile.render_query(query), *missing]
         chunks = [inputs[i : i + batch] for i in range(0, len(inputs), batch)]
 
-        async def embed(chunk: list[str]) -> tuple[list[list[float]], int]:
-            try:
-                data = await provider.embeddings({"model": model, "input": chunk}, ctx)
-            except ProviderError as exc:
-                raise map_provider_error(exc) from exc
-            rows = data.get("data") if isinstance(data, dict) else None
-            if not isinstance(rows, list) or len(rows) != len(chunk):
-                raise _upstream_error("embedding response does not match request size")
-            try:
-                ordered = sorted(rows, key=lambda r: int(r.get("index", 0)))
-                vectors = [[float(x) for x in r["embedding"]] for r in ordered]
-            except (AttributeError, KeyError, TypeError, ValueError) as exc:
-                raise _upstream_error("malformed embedding response") from exc
-            prompt_tokens, _ = _usage_tokens(data, fallback_chars=sum(len(c) for c in chunk))
-            return vectors, prompt_tokens
-
-        tasks = [asyncio.ensure_future(embed(chunk)) for chunk in chunks]
+        tasks = [
+            asyncio.ensure_future(_embed_chunk(provider, model, chunk, ctx)) for chunk in chunks
+        ]
         try:
             parts = await asyncio.gather(*tasks)
         except BaseException:
@@ -542,15 +752,64 @@ class EmbeddingStrategy(RerankStrategy):
 
         vectors = [vec for part_vectors, _ in parts for vec in part_vectors]
         tokens = sum(part_tokens for _, part_tokens in parts)
-        query_vec, doc_vecs = vectors[0], vectors[1:]
-        center = float(s.rerank_embedding_calib_center)
-        scale = max(1e-6, float(s.rerank_embedding_calib_scale))
-        scores = [_sigmoid((_cosine(query_vec, v) - center) / scale) for v in doc_vecs]
+        query_vec = _l2_normalized(vectors[0])
+        for text, raw in zip(missing, vectors[1:], strict=True):
+            normed = _l2_normalized(raw)
+            doc_vecs[text] = normed
+            if vcache is not None:
+                vcache.put(model, text, normed)
+
+        center = float(profile.calib_center)
+        scale = max(1e-6, float(profile.calib_scale))
+        scores = [_sigmoid((_dot(query_vec, doc_vecs[t]) - center) / scale) for t in documents]
         return StrategyResult(
             scores=scores,
             model=model,
             provider="ovh",
             prompt_tokens=tokens,
+        )
+
+
+# ─── Strategie 2b: Embedding HQ (nur warm) ────────────────────────────────────
+
+
+class EmbeddingHqStrategy(EmbeddingStrategy):
+    """Embedding-Kosinus mit dem besten Modell — aber nur WARM.
+
+    Messbefund (45 Golden-Fragen): bge-multilingual-gemma2 + Instruktion auf
+    der Query ergibt nDCG@5 0,978 (bge-m3 0,958, ohne Rerank 0,915), ist kalt
+    aber langsam (~0,18 s je Dokument a 480 Tokens). Ein Query-Embedding allein
+    kostet nur ~0,2 s (p50 213 ms, p95 404 ms). Darum: Fehlen hoechstens
+    ``rerank_embedding_hq_max_cold_documents`` Dokument-Vektoren im Cache,
+    werden sie synchron berechnet. Sonst startet die Strategie ein
+    Warm-up im Hintergrund und wirft SOFORT (ohne Upstream-Call)
+    ``rerank_cold_cache`` — die Engine wertet das nicht als Fehler (kein
+    Cooldown) und probiert die naechste Strategie. Ohne aktiven Vektor-Cache
+    (oder ohne Engine) verhaelt sie sich wie ``embedding``.
+    """
+
+    name = "embedding_hq"
+
+    @property
+    def model_name(self) -> str:
+        return str(self.settings.rerank_embedding_hq_model)
+
+    def _before_embedding(self, missing: list[str], ctx: ProviderRequestContext) -> None:
+        engine = self._engine
+        if engine is None or self._vector_cache() is None:
+            return
+        s = self.settings
+        if len(missing) <= max(0, int(s.rerank_embedding_hq_max_cold_documents)):
+            return
+        warming = False
+        if s.rerank_warmup_enabled:
+            warming = engine.schedule_warmup(self.model_name, missing, ctx.request_id)
+        raise ProviderError(
+            f"embedding_hq cache is cold ({len(missing)} documents without vector)",
+            status_code=503,
+            code="rerank_cold_cache",
+            retryable=True,
+            details={"missing": len(missing), "warming": warming},
         )
 
 
@@ -619,9 +878,7 @@ class LlmStrategy(RerankStrategy):
         for i, doc in enumerate(pool):
             # Eine Passage = eine Zeile, damit das "[i] …"-Format eindeutig bleibt.
             flat = " ".join(doc.split())
-            text, _ = truncate_text(
-                flat, int(s.rerank_llm_doc_tokens), query=query, ellipsis=True
-            )
+            text, _ = truncate_text(flat, int(s.rerank_llm_doc_tokens), query=query, ellipsis=True)
             lines.append(f"[{i}] {text}")
         user = f"Frage: {query}\n\nPassagen:\n" + "\n".join(lines)
         max_tokens = 8 * len(pool) + 32
@@ -707,11 +964,14 @@ class EmbeddingLlmStrategy(RerankStrategy):
 
     name = "embedding_llm"
     partial_cache = False
+    # Stufe 1 nutzt den Vektor-Cache; die LLM-Stufe kuerzt selbst query-zentriert
+    # (build_payload, rerank_llm_doc_tokens).
+    query_centred_cut = False
 
-    def __init__(self, registry: Any) -> None:
-        super().__init__(registry)
-        self._embedding = EmbeddingStrategy(registry)
-        self._llm = LlmStrategy(registry)
+    def __init__(self, registry: Any, engine: RerankEngine | None = None) -> None:
+        super().__init__(registry, engine)
+        self._embedding = EmbeddingStrategy(registry, engine)
+        self._llm = LlmStrategy(registry, engine)
 
     @property
     def provider_name(self) -> str:
@@ -792,6 +1052,7 @@ class EmbeddingLlmStrategy(RerankStrategy):
 STRATEGY_REGISTRY: dict[str, type[RerankStrategy]] = {
     CrossEncoderStrategy.name: CrossEncoderStrategy,
     EmbeddingStrategy.name: EmbeddingStrategy,
+    EmbeddingHqStrategy.name: EmbeddingHqStrategy,
     LlmStrategy.name: LlmStrategy,
     EmbeddingLlmStrategy.name: EmbeddingLlmStrategy,
 }
@@ -816,15 +1077,126 @@ class RerankEngine:
         self.registry = registry
         s = registry.settings
         self.cache = RerankScoreCache(s.rerank_cache_ttl_s, s.rerank_cache_max_entries)
+        self.vector_cache = EmbeddingVectorCache(
+            s.rerank_vector_cache_ttl_s, s.rerank_vector_cache_max_mb * 1024 * 1024
+        )
         self._strategies: dict[str, RerankStrategy] = {}
         self._warned_unknown: set[str] = set()
+        # Hintergrund-Warm-up: in-flight (Modell, sha256)-Schluessel, Tasks (Referenz
+        # halten, sonst raeumt der GC sie ab) und Semaphore (lazy im Eventloop).
+        self._warm_inflight: set[tuple[str, str]] = set()
+        self._warm_tasks: set[asyncio.Task[None]] = set()
+        self._warm_semaphore: asyncio.Semaphore | None = None
 
     # -- Auswahl -------------------------------------------------------------
 
     def _strategy(self, name: str) -> RerankStrategy:
         if name not in self._strategies:
-            self._strategies[name] = STRATEGY_REGISTRY[name](self.registry)
+            self._strategies[name] = STRATEGY_REGISTRY[name](self.registry, engine=self)
         return self._strategies[name]
+
+    # -- Hintergrund-Warm-up ---------------------------------------------------
+
+    def schedule_warmup(self, model: str, texts: list[str], request_id: str) -> bool:
+        """Plant das Vorwaermen der Dokument-Vektoren von ``texts`` im Hintergrund.
+
+        Nur Texte, die weder im Vektor-Cache noch schon in-flight sind. Rueckgabe
+        True, wenn danach mindestens einer der Texte in Arbeit ist (neu geplant
+        oder bereits in-flight). False: nichts zu tun, Cache aus, oder der
+        Deckel ``rerank_warmup_max_pending_documents`` (in-flight gesamt) wuerde
+        ueberschritten — dann wird NICHTS eingeplant. Muss im laufenden
+        Eventloop aufgerufen werden.
+        """
+        s = self.registry.settings
+        if not self.vector_cache.enabled:
+            return False
+        keys: dict[tuple[str, str], str] = {}
+        already_inflight = False
+        for text in texts:
+            key = self.vector_cache.make_key(model, text)
+            if key in keys:
+                continue
+            if key in self._warm_inflight:
+                already_inflight = True
+                continue
+            if self.vector_cache.get_by_key(key) is not None:
+                continue
+            keys[key] = text
+        if not keys:
+            return already_inflight
+        cap = int(s.rerank_warmup_max_pending_documents)
+        if len(self._warm_inflight) + len(keys) > cap:
+            log_event(
+                logger,
+                "rerank_warmup_skipped",
+                level="warn",
+                reason="pending_cap",
+                request_id=request_id,
+                model=model,
+                n_docs=len(keys),
+                pending=len(self._warm_inflight),
+                cap=cap,
+            )
+            return False
+        if self._warm_semaphore is None:
+            self._warm_semaphore = asyncio.Semaphore(max(1, int(s.rerank_warmup_concurrency)))
+        self._warm_inflight.update(keys)
+        key_list = list(keys)
+        task = asyncio.get_running_loop().create_task(
+            self._warm(model, list(keys.values()), key_list, request_id, self._warm_semaphore)
+        )
+        self._warm_tasks.add(task)
+
+        def _finished(done: asyncio.Task[None]) -> None:
+            self._warm_tasks.discard(done)
+            # Auch wenn der Task vor dem ersten Schritt abgebrochen wurde.
+            self._warm_inflight.difference_update(key_list)
+
+        task.add_done_callback(_finished)
+        return True
+
+    async def _warm(
+        self,
+        model: str,
+        texts: list[str],
+        keys: list[tuple[str, str]],
+        request_id: str,
+        semaphore: asyncio.Semaphore,
+    ) -> None:
+        """Warm-up-Task: embeddet ``texts`` und fuellt den Vektor-Cache. Wirft nie."""
+        started = time.perf_counter()
+        try:
+            async with semaphore:
+                provider = self.registry.get_provider("ovh")
+                ctx = ProviderRequestContext(request_id=f"{request_id}-warmup", forward_headers={})
+                batch = max(1, int(self.registry.settings.rerank_embedding_batch))
+                for start in range(0, len(texts), batch):
+                    chunk = texts[start : start + batch]
+                    vectors, _ = await _embed_chunk(provider, model, chunk, ctx)
+                    for key, vec in zip(keys[start : start + batch], vectors, strict=True):
+                        self.vector_cache.put_by_key(key, vec)
+            log_event(
+                logger,
+                "rerank_warmup_done",
+                request_id=request_id,
+                model=model,
+                n_docs=len(texts),
+                latency_ms=int((time.perf_counter() - started) * 1000),
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — Hintergrund-Task: nie nach aussen werfen
+            log_event(
+                logger,
+                "rerank_warmup_failed",
+                level="warn",
+                request_id=request_id,
+                model=model,
+                n_docs=len(texts),
+                error=f"{type(exc).__name__}: {exc}"[:300],
+            )
+        finally:
+            self._warm_inflight.difference_update(keys)
 
     def resolve_chain(self, raw_model: str) -> list[str]:
         """Strategienamen fuer ``model``. Leere Liste = nichts verfuegbar."""
@@ -930,6 +1302,8 @@ class RerankEngine:
 
         self.cache.ttl_s = s.rerank_cache_ttl_s
         self.cache.max_entries = s.rerank_cache_max_entries
+        self.vector_cache.ttl_s = s.rerank_vector_cache_ttl_s
+        self.vector_cache.max_bytes = s.rerank_vector_cache_max_mb * 1024 * 1024
 
         query = str(payload.get("query") or "")
         documents = [str(d) for d in (payload.get("documents") or [])]
@@ -943,12 +1317,18 @@ class RerankEngine:
 
         doc_tokens = int(payload.get("max_doc_tokens") or s.rerank_max_doc_tokens)
         doc_tokens = max(16, min(doc_tokens, 2048))
-        texts: list[str] = []
-        truncated_documents = 0
-        for doc in documents:
-            text, was_truncated = truncate_text(doc, doc_tokens, query=query)
-            texts.append(text)
-            truncated_documents += int(was_truncated)
+        # Kopfschnitt sofort (zaehlt auch die gekuerzten Dokumente — gekuerzt wird
+        # in beiden Arten genau dann, wenn das Dokument zu lang ist),
+        # query-zentrierte Fassung erst, wenn eine Strategie sie braucht.
+        head_cut = [truncate_text(doc, doc_tokens) for doc in documents]
+        truncated_documents = sum(1 for _, was_truncated in head_cut if was_truncated)
+        cut_texts: dict[bool, list[str]] = {False: [text for text, _ in head_cut]}
+
+        def texts_for(strategy: RerankStrategy) -> list[str]:
+            mode = strategy.query_centred_cut
+            if mode not in cut_texts:
+                cut_texts[mode] = [truncate_text(d, doc_tokens, query=query)[0] for d in documents]
+            return cut_texts[mode]
 
         attempts: list[dict[str, Any]] = []
         winner: tuple[RerankStrategy, list[float], StrategyResult | None, int] | None = None
@@ -978,7 +1358,7 @@ class RerankEngine:
             strategy = self._strategy(name)
             try:
                 scores, result, cached_count = await asyncio.wait_for(
-                    self._score_cached(strategy, query, texts, ctx, call_s),
+                    self._score_cached(strategy, query, texts_for(strategy), ctx, call_s),
                     timeout=call_s,
                 )
             except TimeoutError:
@@ -986,6 +1366,19 @@ class RerankEngine:
                 attempts.append(_attempt(name, "rerank_timeout", t0))
                 continue
             except ProviderError as exc:
+                if exc.code == "rerank_cold_cache":
+                    # Kein Fehler: Vektor-Cache kalt, Warm-up laeuft (oder ist aus).
+                    # Kein Cooldown — die Strategie ist gesund, nur noch nicht warm.
+                    attempts.append(_attempt(name, "cold_cache", t0))
+                    log_event(
+                        logger,
+                        "rerank_strategy_cold",
+                        request_id=ctx.request_id,
+                        strategy=name,
+                        missing=exc.details.get("missing"),
+                        warming=exc.details.get("warming"),
+                    )
+                    continue
                 attempts.append(_attempt(name, exc.code, t0))
                 log_event(
                     logger,

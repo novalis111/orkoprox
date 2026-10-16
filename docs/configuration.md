@@ -56,6 +56,37 @@ override the built-in defaults.
 | `GUARD_HOOKS` | _(optional)_ | Pre/post hooks, e.g. `pii_redact,ai_act_tag` |
 | `GUARD_ENABLED` | `true` | Content-moderation pre/post filter |
 
+## Reranking (`/v1/rerank`)
+
+See [Reranking](rerank.md) for the contract, strategies and measurements.
+
+| Variable | Default | Description |
+|---|---|---|
+| `RERANK_CHAIN` | `embedding_hq,embedding,cross_encoder` | Ordered strategy chain (`embedding_hq`, `embedding`, `llm`, `embedding_llm`, `cross_encoder`) |
+| `RERANK_DEFAULT_BUDGET_MS` | `2500` | Latency budget when the client sends no `max_latency_ms` |
+| `RERANK_MAX_BUDGET_MS` | `30000` | Upper clamp for client budgets |
+| `RERANK_MAX_DOCUMENTS` | `200` | More documents → `400 rerank_too_many_documents` |
+| `RERANK_MAX_DOC_TOKENS` | `512` | Query-centred cut per document (client: `max_doc_tokens`) |
+| `RERANK_EMBEDDING_MODEL` | `bge-m3` | Provider embedding model of `embedding` |
+| `RERANK_EMBEDDING_HQ_MODEL` | `bge-multilingual-gemma2` | Provider embedding model of `embedding_hq` |
+| `RERANK_EMBEDDING_HQ_MAX_COLD_DOCUMENTS` | `4` | `embedding_hq` embeds at most this many uncached documents inline; more → `cold_cache` + background warm-up |
+| `RERANK_EMBEDDING_BATCH` | `24` | Inputs per embedding request (batches run in parallel) |
+| `RERANK_VECTOR_CACHE_MAX_MB` | `256` | Document-vector cache budget (0 = off) |
+| `RERANK_VECTOR_CACHE_TTL_S` | `86400` | Document-vector TTL |
+| `RERANK_WARMUP_ENABLED` | `true` | Background warm-up for `embedding_hq` |
+| `RERANK_WARMUP_CONCURRENCY` | `2` | Parallel warm-up jobs |
+| `RERANK_WARMUP_MAX_PENDING_DOCUMENTS` | `2000` | Warm-up documents in flight (beyond: skipped, logged) |
+| `RERANK_LLM_MODEL` | `Mistral-Small-3.2-24B-Instruct-2506` | Chat model of `llm` / `embedding_llm` |
+| `RERANK_LLM_MAX_DOCUMENTS` | `12` | Listwise pool size |
+| `RERANK_LLM_DOC_TOKENS` | `120` | Tokens per document in the listwise prompt |
+| `RERANK_LLM_GRADE_SCORES` | `0.02,0.25,0.6,0.95` | Grade 0–3 → score |
+| `RERANK_CACHE_TTL_S` | `900` | Score-cache TTL (0 = off) |
+| `RERANK_CACHE_MAX_ENTRIES` | `20000` | Score-cache LRU cap |
+| `RERANKER_ENABLED` | `false` | Enable the `cross_encoder` strategy (TEI sidecar) |
+| `RERANKER_BASE_URL` | `http://reranker:80` | TEI sidecar URL |
+| `RERANKER_TIMEOUT_S` | `30` | Upper bound per sidecar call (the chain budget usually binds first) |
+| `RERANKER_MAX_CLIENT_BATCH` | `32` | Documents per TEI request (TEI `--max-client-batch-size`) |
+
 ## Storage & observability
 
 | Variable | Default | Description |

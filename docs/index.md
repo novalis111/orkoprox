@@ -45,6 +45,7 @@ print(client.chat.completions.create(
 ## Documentation
 
 - [Configuration](configuration.md) — every environment variable.
+- [Reranking](rerank.md) — `/v1/rerank` contract, strategy chain, latency budget.
 - [Security](security.md) — admin plane, key handling, disclosure policy.
 
 ## License

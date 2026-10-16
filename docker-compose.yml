@@ -64,17 +64,18 @@ services:
 
   # OPTIONAL cross-encoder reranking sidecar for /v1/rerank — OFF by default.
   # HuggingFace Text-Embeddings-Inference (TEI) serves bge-reranker-v2-m3 via
-  # POST /rerank. CPU-only, but the first start pulls ~2.3 GB of ONNX weights.
+  # POST /rerank. /v1/rerank does NOT need it: the default strategy chain
+  # (RERANK_CHAIN=embedding_hq,embedding,cross_encoder) reranks with provider
+  # embeddings and skips `cross_encoder` while RERANKER_ENABLED=false. See
+  # docs/rerank.md.
   #
-  # Unlike embeddings/ASR, no EU provider exposes a rerank endpoint as of
-  # 2026-06 (OVH + Mistral both return 404; OVH roadmap issue #1140 is open), so
-  # this self-hosted sidecar is the only compliance-friendly way to offer
-  # /v1/rerank. It stays OFF by default so a fresh `docker compose up` does not
-  # pull 2.3 GB unasked — enable it only if you actually rerank.
+  # Measured 2026-10-16 on a 4-core Haswell (no AVX-512): ~4.5 GB ONNX weights
+  # (first download ~29 min), the warm-up peaked at ~16 GiB RSS with TEI
+  # defaults, and inference costs 0.45-0.9 s PER DOCUMENT. Hence the memory
+  # cap and the small batch-token budget below.
   #
   # Enable explicitly:  docker compose --profile reranker-sidecar up -d
   # (or set COMPOSE_PROFILES=reranker-sidecar). Also set RERANKER_ENABLED=true.
-  # Without the profile, /v1/rerank returns 503 (reranker_unavailable).
   #
   # Image + model choice: TEI's Candle CPU backend is built with AVX-512
   # intrinsics and segfaults on CPUs without AVX-512. Use the ONNX (ORT)
@@ -85,7 +86,16 @@ services:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
     profiles: ["reranker-sidecar"]
     restart: unless-stopped
-    command: ["--model-id", "${RERANKER_MODEL_ID:-celinehoang/bge-reranker-v2-m3-onnx}"]
+    command:
+      - "--model-id"
+      - "${RERANKER_MODEL_ID:-celinehoang/bge-reranker-v2-m3-onnx}"
+      # Half the TEI default (16384) bounds warm-up/inference memory; TEI
+      # requires >= max input length (8192 for bge-reranker-v2-m3).
+      - "--max-batch-tokens"
+      - "${RERANKER_MAX_BATCH_TOKENS:-8192}"
+      - "--max-concurrent-requests"
+      - "${RERANKER_MAX_CONCURRENT_REQUESTS:-4}"
+    mem_limit: ${RERANKER_MEM_LIMIT:-6g}
     ports:
       - "8092:80"
     environment:
@@ -96,7 +106,7 @@ services:
     volumes:
       - reranker-models:/data
     # The cpu-1.7 image has curl but no python3 — health check via curl.
-    # Generous start_period: the first start downloads ~2.3 GB of ONNX weights
+    # Generous start_period: the first start downloads ~4.5 GB of ONNX weights
     # and warms the model; subsequent starts are fast from the volume cache.
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/health"]

@@ -28,12 +28,28 @@ services:
   # Sidecar aus der tc-llm-proxy-Vorlage wäre toter 7.5 GB-Ballast. OVH hat
   # whisper-large-v3 + -turbo nativ (voice/voice_hq-Aliase routen dorthin).
 
-  # Cross-Encoder-Reranking-Sidecar — ONNX-Backend (oekotopia-Host hat kein AVX-512,
-  # siehe tc-llm-proxy-Kommentar). bge-reranker-v2-m3-onnx, CPU-only.
+  # Cross-Encoder-Reranking-Sidecar — ab Welle orkoprox-rerank-perfekt-1016 OPTIONAL
+  # (Profil `reranker-sidecar`, startet NICHT mehr mit `docker compose up -d`).
+  # /v1/rerank laeuft per Default ueber OVH-Embeddings (RERANK_CHAIN=
+  # embedding_hq,embedding,cross_encoder; cross_encoder wird bei
+  # RERANKER_ENABLED=false uebersprungen), siehe docs/rerank.md.
+  # Gemessen 16.10.: live 0,45-0,9 s je Dokument, 19/32 Aufrufe 504 (5-30 Dok),
+  # lokal Warm-up ~16 GiB RSS bei TEI-Defaults. Wer ihn doch braucht:
+  #   docker compose --profile reranker-sidecar up -d  +  RERANKER_ENABLED=true
+  # ONNX-Backend, weil der oekotopia-Host kein AVX-512 hat (Candle segfaultet).
   reranker:
     image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.7
+    profiles: ["reranker-sidecar"]
     restart: unless-stopped
-    command: ["--model-id", "${RERANKER_MODEL_ID:-celinehoang/bge-reranker-v2-m3-onnx}"]
+    command:
+      - "--model-id"
+      - "${RERANKER_MODEL_ID:-celinehoang/bge-reranker-v2-m3-onnx}"
+      # Halber TEI-Default (16384) deckelt den Speicher; >= max. Eingabelaenge 8192.
+      - "--max-batch-tokens"
+      - "${RERANKER_MAX_BATCH_TOKENS:-8192}"
+      - "--max-concurrent-requests"
+      - "${RERANKER_MAX_CONCURRENT_REQUESTS:-4}"
+    mem_limit: ${RERANKER_MEM_LIMIT:-6g}
     environment:
       - MODEL_ID=${RERANKER_MODEL_ID:-celinehoang/bge-reranker-v2-m3-onnx}
       - HF_ENDPOINT=https://huggingface.co
@@ -64,11 +80,8 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-      # Reranker: NUR service_started, NICHT service_healthy. Der ONNX-Erststart
-      # lädt ~2.3 GB (~8 min) — der Proxy darf darauf nicht warten. /v1/rerank
-      # liefert solange 503 (reranker_unavailable), alle anderen Routen laufen.
-      reranker:
-        condition: service_started
+      # KEIN depends_on reranker: der Sidecar ist optional (Profil), der Proxy
+      # rerankt ohne ihn. Laeuft er doch, uebernimmt die Kette ihn als letzte Stufe.
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=2)"]
       interval: 30s

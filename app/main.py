@@ -998,17 +998,23 @@ async def rerank(
     """Reranking als Strategie-Kette mit Latenzbudget (Cohere-/Jina-kompatibel).
 
     OVH und Mistral bieten KEINEN Rerank-Endpoint (verifiziert: 404). Der
-    Proxy probiert deshalb eine konfigurierbare Kette (`RERANK_CHAIN`):
-    `embedding_llm` (OVH-Embeddings + LLM auf den Top-Kandidaten), `embedding`
-    (Kosinus ueber OVH-bge-m3), `llm` (Listwise-Bewertung), `cross_encoder`
-    (TEI-Sidecar). Jede Strategie laeuft unter dem Latenzbudget; scheitert sie,
-    greift die naechste. Dokumente werden vorher gekuerzt, Scores gecacht.
+    Proxy probiert deshalb eine konfigurierbare Kette (`RERANK_CHAIN`, Default
+    `embedding_hq,embedding,cross_encoder`): `embedding_hq` (Kosinus ueber
+    OVH-bge-multilingual-gemma2 mit Query-Instruktion — nur warm, d. h. mit
+    Dokument-Vektoren im Cache; kalt → `cold_cache` + Hintergrund-Warm-up),
+    `embedding` (Kosinus ueber OVH-bge-m3, kalt-tolerant), `cross_encoder`
+    (TEI-Sidecar, nur bei RERANKER_ENABLED), opt-in `llm` (Listwise-Bewertung)
+    und `embedding_llm` (Embedding + LLM auf den Top-Kandidaten). Jede
+    Strategie laeuft unter dem Latenzbudget; scheitert sie, greift die
+    naechste. Dokumente werden vorher gekuerzt, Scores und Dokument-Vektoren
+    gecacht. Vertrag ausfuehrlich: docs/rerank.md.
 
     Request:
       {
         "model": "rerank" | "default" | "bge-reranker-v2-m3" (Altname) → konfigurierte
-                 Kette; "rerank:embedding" | "rerank:llm" | "rerank:embedding_llm" |
-                 "rerank:cross_encoder" → genau diese Strategie; sonst 400
+                 Kette; "rerank:embedding_hq" | "rerank:embedding" | "rerank:llm" |
+                 "rerank:embedding_llm" | "rerank:cross_encoder" → genau diese
+                 Strategie; sonst 400
                  rerank_unknown_strategy,
         "query": "...",              (Pflicht)
         "documents": ["...", ...],   (Pflicht, max. RERANK_MAX_DOCUMENTS, sonst
@@ -1032,6 +1038,8 @@ async def rerank(
         "cached_documents": int, "degraded": bool,
         "partial_fallback": "embedding"|null,
         "attempts": [{"strategy", "outcome", "latency_ms"}, ...]
+                     (outcome: ok | cold_cache | rerank_timeout | skipped_budget |
+                      skipped_cooldown | <Fehlercode>)
       }
     Header: X-Rerank-Strategy, X-Rerank-Latency-Ms, X-Rerank-Degraded.
     Fehler: alle Strategien scheitern → 504 rerank_budget_exceeded (Budget/Timeout

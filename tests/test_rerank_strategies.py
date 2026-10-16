@@ -8,6 +8,7 @@ wie in ``test_embedding_model_selection.py`` aufgebaut: der Fake ersetzt
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from typing import Any
 
@@ -20,7 +21,13 @@ from app.providers.base import (
     ProviderError,
     ProviderRequestContext,
 )
-from app.providers.reranker import RerankEngine, truncate_text
+from app.providers.reranker import (
+    EmbeddingStrategy,
+    EmbeddingVectorCache,
+    RerankEngine,
+    embedding_profile,
+    truncate_text,
+)
 from app.providers.router import ProviderRegistry, _ProviderState
 
 # Gezielte Vektoren: Kosinus zur Query [1, 0] → close > mid > far.
@@ -32,6 +39,13 @@ _VECTORS: dict[str, list[float]] = {
 }
 
 
+def _vector_for(text: str) -> list[float]:
+    """Deterministischer Vektor je Text; eine Query-Instruktion wird abgestreift."""
+    if text.startswith("Instruct:"):
+        text = text.rsplit("Query: ", 1)[-1]
+    return _VECTORS.get(text, [1.0, 0.5])
+
+
 class _FakeOvh(BaseProvider):
     """Fake-OVH: Embeddings (gezielte Vektoren) + Chat (festes Reply)."""
 
@@ -39,6 +53,8 @@ class _FakeOvh(BaseProvider):
         self.name = "ovh"
         self.capabilities = ProviderCapabilities()
         self.embedding_calls: list[list[str]] = []
+        # Modell je embeddings-Call (parallel zu embedding_calls)
+        self.embedding_models: list[str] = []
         self.chat_payloads: list[dict[str, Any]] = []
         self.embed_delay_s = 0.0
         self.embed_error: ProviderError | None = None
@@ -52,6 +68,7 @@ class _FakeOvh(BaseProvider):
     async def embeddings(self, payload: dict[str, Any], ctx):  # type: ignore[override]
         inputs = list(payload["input"])
         self.embedding_calls.append(inputs)
+        self.embedding_models.append(str(payload["model"]))
         if self.embed_delay_s:
             await asyncio.sleep(self.embed_delay_s)
         if self.embed_error is not None:
@@ -60,7 +77,7 @@ class _FakeOvh(BaseProvider):
             "object": "list",
             "model": payload["model"],
             "data": [
-                {"object": "embedding", "index": i, "embedding": _VECTORS.get(t, [1.0, 0.5])}
+                {"object": "embedding", "index": i, "embedding": _vector_for(t)}
                 for i, t in enumerate(inputs)
             ],
             "usage": {"prompt_tokens": 10 * len(inputs), "total_tokens": 10 * len(inputs)},
@@ -107,6 +124,13 @@ def _order(data: dict[str, Any]) -> list[int]:
     return [r["index"] for r in data["results"]]
 
 
+def _live_engine(registry: ProviderRegistry) -> RerankEngine:
+    """Die von registry.rerank() angelegte Engine (nach dem ersten Aufruf gesetzt)."""
+    engine = registry._rerank_engine
+    assert engine is not None
+    return engine
+
+
 # ─── 1. embedding ────────────────────────────────────────────────────────────
 
 
@@ -144,10 +168,11 @@ async def test_embedding_batches_30_documents() -> None:
 
 
 @pytest.mark.asyncio
-async def test_embedding_query_prefix_is_applied() -> None:
-    registry, fake = _registry(rerank_embedding_query_prefix="query: ")
+async def test_embedding_default_model_has_no_query_instruction() -> None:
+    # bge-m3-Profil: Template "{query}" → Query unveraendert.
+    registry, fake = _registry()
     await _rerank(registry, ["close"])
-    assert fake.embedding_calls[0][0] == "query: q"
+    assert fake.embedding_calls[0][0] == "q"
 
 
 # ─── 2. llm ──────────────────────────────────────────────────────────────────
@@ -251,10 +276,17 @@ def test_truncate_text_word_boundary_and_ellipsis() -> None:
 
 def test_truncate_text_query_window_keeps_deep_hit() -> None:
     # Treffer tief im Chunk: ein Kopfschnitt verliert ihn, das Query-Fenster nicht.
-    text = "Titel Mastermind\n" + "fuellwort " * 300 + "Stornierung kostenfrei bis 14 Tage " + "rest " * 100
+    text = (
+        "Titel Mastermind\n"
+        + "fuellwort " * 300
+        + "Stornierung kostenfrei bis 14 Tage "
+        + "rest " * 100
+    )
     head_only, _ = truncate_text(text, 32)
     assert "Stornierung" not in head_only
-    cut, was_truncated = truncate_text(text, 32, query="Wie funktioniert die Stornierung?", ellipsis=True)
+    cut, was_truncated = truncate_text(
+        text, 32, query="Wie funktioniert die Stornierung?", ellipsis=True
+    )
     assert was_truncated
     assert cut.startswith("Titel Mastermind")
     assert "Stornierung kostenfrei" in cut
@@ -507,7 +539,7 @@ async def test_cache_disabled_with_ttl_zero() -> None:
 async def test_cache_lru_cap() -> None:
     registry, _fake = _registry(rerank_cache_max_entries=2)
     await _rerank(registry, ["d1", "d2", "d3"])
-    assert len(registry._rerank_engine.cache) == 2
+    assert len(_live_engine(registry).cache) == 2
 
 
 # ─── 7. Kuerzung ─────────────────────────────────────────────────────────────
@@ -609,7 +641,423 @@ async def test_cross_encoder_dropped_from_chain_when_sidecar_off() -> None:
     assert [a["strategy"] for a in data["attempts"]] == ["embedding"]
 
 
-# ─── 9. Endpoint ─────────────────────────────────────────────────────────────
+# ─── 9. Vektor-Cache, Profile, embedding_hq, Warm-up ─────────────────────────
+
+_HQ_MODEL = "bge-multilingual-gemma2"
+_INSTRUCT_PREFIX = (
+    "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: "
+)
+
+
+class _ListHandler(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__(logging.INFO)
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())
+
+
+@pytest.fixture
+def log_messages():
+    """Sammelt die Meldungen des Proxy-Loggers (unabhaengig von propagate)."""
+    target = logging.getLogger("llm-unified-proxy")
+    handler = _ListHandler()
+    old_level = target.level
+    target.addHandler(handler)
+    target.setLevel(logging.INFO)
+    yield handler.messages
+    target.removeHandler(handler)
+    target.setLevel(old_level)
+
+
+def _hq_calls(fake: _FakeOvh) -> list[list[str]]:
+    """Embedding-Calls, die an das HQ-Modell gingen."""
+    return [
+        c
+        for c, m in zip(fake.embedding_calls, fake.embedding_models, strict=True)
+        if m == _HQ_MODEL
+    ]
+
+
+def _engine(registry: ProviderRegistry) -> RerankEngine:
+    engine = RerankEngine(registry)
+    registry._rerank_engine = engine
+    return engine
+
+
+def _docs(n: int) -> list[str]:
+    return [f"d{i}" for i in range(n)]
+
+
+def test_vector_cache_normalises_to_float32() -> None:
+    cache = EmbeddingVectorCache(ttl_s=60, max_bytes=10_000)
+    cache.put("m", "text", [3.0, 4.0])
+    vec = cache.get("m", "text")
+    assert vec is not None
+    assert vec.typecode == "f"
+    assert list(vec) == pytest.approx([0.6, 0.8])
+    assert len(cache) == 1
+    assert cache.bytes_used == 2 * 4 + 64
+    # Modell ist Teil des Schluessels.
+    assert cache.get("other", "text") is None
+
+
+def test_vector_cache_zero_vector_stays_zero() -> None:
+    cache = EmbeddingVectorCache(ttl_s=60, max_bytes=10_000)
+    cache.put("m", "leer", [0.0, 0.0, 0.0])
+    vec = cache.get("m", "leer")
+    assert vec is not None and list(vec) == [0.0, 0.0, 0.0]
+
+
+def test_vector_cache_evicts_lru_over_byte_budget() -> None:
+    entry = 2 * 4 + 64  # 2 float32 + Overhead-Schaetzwert
+    cache = EmbeddingVectorCache(ttl_s=60, max_bytes=2 * entry + 6)  # Platz fuer 2 Eintraege
+    cache.put("m", "a", [1.0, 0.0])
+    cache.put("m", "b", [0.0, 1.0])
+    assert cache.get("m", "a") is not None  # a ist jetzt juenger als b
+    cache.put("m", "c", [1.0, 1.0])
+
+    assert cache.get("m", "b") is None  # aeltester Eintrag verdraengt
+    assert cache.get("m", "a") is not None
+    assert cache.get("m", "c") is not None
+    assert len(cache) == 2
+    assert cache.bytes_used == 2 * entry
+
+
+def test_vector_cache_entry_larger_than_budget_is_not_stored() -> None:
+    cache = EmbeddingVectorCache(ttl_s=60, max_bytes=100)
+    cache.put("m", "gross", [1.0] * 100)  # 464 Byte > 100
+    assert len(cache) == 0 and cache.bytes_used == 0
+
+
+def test_vector_cache_ttl_expiry_removes_entry() -> None:
+    cache = EmbeddingVectorCache(ttl_s=10, max_bytes=10_000)
+    now = [1000.0]
+    cache._clock = lambda: now[0]
+    cache.put("m", "a", [1.0, 0.0])
+    now[0] = 1009.0
+    assert cache.get("m", "a") is not None
+    now[0] = 1011.0
+    assert cache.get("m", "a") is None
+    assert len(cache) == 0
+    assert cache.bytes_used == 0
+
+
+@pytest.mark.parametrize(("ttl_s", "max_bytes"), [(0, 10_000), (60, 0), (-1, 10_000)])
+def test_vector_cache_disabled(ttl_s: int, max_bytes: int) -> None:
+    cache = EmbeddingVectorCache(ttl_s=ttl_s, max_bytes=max_bytes)
+    assert cache.enabled is False
+    cache.put("m", "a", [1.0, 0.0])
+    assert cache.get("m", "a") is None
+    assert len(cache) == 0 and cache.bytes_used == 0
+
+
+@pytest.mark.asyncio
+async def test_embedding_second_call_sends_only_the_query() -> None:
+    registry, fake = _registry(rerank_cache_ttl_s=0)  # Score-Cache aus → Strategie laeuft erneut
+    docs = ["far", "close", "mid"]
+    first = await _rerank(registry, docs)
+    assert first["usage"]["prompt_tokens"] == 40
+    assert len(_live_engine(registry).vector_cache) == 3
+
+    second = await _rerank(registry, docs)
+    assert fake.embedding_calls[-1] == ["q"]  # nur die Query, nie im Cache
+    assert second["usage"]["prompt_tokens"] == 10  # nur tatsaechlich gesendete Eingaben
+    assert _order(second) == _order(first) == [1, 2, 0]
+    # Der Query-Vektor wird nicht gecacht.
+    assert len(_live_engine(registry).vector_cache) == 3
+
+
+@pytest.mark.asyncio
+async def test_embedding_vectors_are_shared_across_queries() -> None:
+    registry, fake = _registry(rerank_cache_ttl_s=0)
+    docs = ["far", "close", "mid"]
+    await _rerank(registry, docs, query="q")
+    await _rerank(registry, docs, query="mid")
+    assert fake.embedding_calls[-1] == ["mid"]
+
+
+@pytest.mark.asyncio
+async def test_embedding_sends_only_missing_documents_plus_query() -> None:
+    registry, fake = _registry(rerank_cache_ttl_s=0)
+    await _rerank(registry, ["far", "close"])
+    data = await _rerank(registry, ["far", "close", "mid"])
+    assert fake.embedding_calls[-1] == ["q", "mid"]
+    assert data["usage"]["prompt_tokens"] == 20
+    assert _order(data) == [1, 2, 0]
+
+
+@pytest.mark.asyncio
+async def test_embedding_vector_cache_off_sends_everything_again() -> None:
+    registry, fake = _registry(rerank_cache_ttl_s=0, rerank_vector_cache_max_mb=0)
+    await _rerank(registry, ["far", "close"])
+    await _rerank(registry, ["far", "close"])
+    assert fake.embedding_calls[-1] == ["q", "far", "close"]
+    assert len(_live_engine(registry).vector_cache) == 0
+
+
+@pytest.mark.asyncio
+async def test_embedding_without_engine_has_no_vector_cache() -> None:
+    registry, fake = _registry()
+    strategy = EmbeddingStrategy(registry)  # direkt, ohne Engine
+    docs = ["far", "close"]
+    await strategy.score("q", docs, _ctx(), 5.0)
+    again = await strategy.score("q", docs, _ctx(), 5.0)
+    assert fake.embedding_calls == [["q", "far", "close"], ["q", "far", "close"]]
+    assert again.prompt_tokens == 30
+
+
+@pytest.mark.asyncio
+async def test_embedding_duplicate_documents_are_embedded_once() -> None:
+    registry, fake = _registry()
+    data = await _rerank(registry, ["close", "far", "close"])
+    assert fake.embedding_calls == [["q", "close", "far"]]
+    by_index = {r["index"]: r["relevance_score"] for r in data["results"]}
+    assert by_index[0] == by_index[2]
+
+
+@pytest.mark.asyncio
+async def test_embedding_llm_shares_the_vector_cache() -> None:
+    registry, fake = _registry(rerank_chain="embedding_llm", rerank_cache_ttl_s=0)
+    await _rerank(registry, ["far", "close", "mid"])
+    await _rerank(registry, ["far", "close", "mid"])
+    assert fake.embedding_calls[-1] == ["q"]
+
+
+def test_embedding_profile_lookup_is_case_insensitive_with_default() -> None:
+    m3 = embedding_profile("BGE-M3")
+    assert (m3.query_template, m3.calib_center, m3.calib_scale) == ("{query}", 0.478, 0.02)
+    gemma = embedding_profile("BGE-Multilingual-Gemma2")
+    assert gemma.query_template == _INSTRUCT_PREFIX + "{query}"
+    assert (gemma.calib_center, gemma.calib_scale) == (0.281, 0.05)
+    assert embedding_profile("qwen3-embedding-8b").query_template == gemma.query_template
+    unknown = embedding_profile("mystery-embedder")
+    assert (unknown.query_template, unknown.calib_center, unknown.calib_scale) == (
+        "{query}",
+        0.5,
+        0.08,
+    )
+
+
+@pytest.mark.asyncio
+async def test_profile_instruction_only_on_query_not_on_documents() -> None:
+    registry, fake = _registry(rerank_chain="embedding_hq")
+    docs = ["far", "close", "mid"]
+    data = await _rerank(registry, docs)
+    assert data["strategy"] == "embedding_hq"
+    assert data["model"] == _HQ_MODEL
+    assert fake.embedding_calls == [[_INSTRUCT_PREFIX + "q", *docs]]
+    assert _order(data) == [1, 2, 0]
+
+
+@pytest.mark.asyncio
+async def test_profile_query_with_curly_braces_does_not_crash() -> None:
+    registry, fake = _registry(rerank_chain="embedding_hq")
+    query = "Was bedeutet {query} oder {0} bzw. {x} und } { ?"
+    await _rerank(registry, ["close"], query=query)
+    assert fake.embedding_calls[0][0] == _INSTRUCT_PREFIX + query
+    assert fake.embedding_calls[0][1] == "close"
+
+
+@pytest.mark.asyncio
+async def test_unknown_embedding_model_uses_default_profile() -> None:
+    registry, fake = _registry(rerank_embedding_model="mystery-embedder")
+    data = await _rerank(registry, ["close"])
+    assert fake.embedding_calls[0] == ["q", "close"]  # keine Instruktion
+    assert data["model"] == "mystery-embedder"
+    assert fake.embedding_models[0] == "mystery-embedder"
+
+
+@pytest.mark.asyncio
+async def test_hq_cold_falls_back_to_embedding_then_runs_warm(
+    log_messages: list[str],
+) -> None:
+    registry, fake = _registry(rerank_chain="embedding_hq,embedding")
+    docs = _docs(10)  # > 4 kalte Dokumente
+    first = await _rerank(registry, docs)
+
+    assert first["strategy"] == "embedding"
+    assert [a["outcome"] for a in first["attempts"]] == ["cold_cache", "ok"]
+    assert not registry._is_cooling_down("rerank", scope="embedding_hq")
+    assert any("rerank_strategy_cold" in m for m in log_messages)
+    assert not any("rerank_strategy_failed" in m for m in log_messages)
+
+    engine = _live_engine(registry)
+    await asyncio.gather(*list(engine._warm_tasks))
+    assert _hq_calls(fake) == [docs]  # Warm-up: nur Dokumente, ohne Instruktion, ein Call
+    assert not engine._warm_inflight
+    assert any("rerank_warmup_done" in m for m in log_messages)
+
+    second = await _rerank(registry, docs)
+    assert second["strategy"] == "embedding_hq"
+    assert second["model"] == _HQ_MODEL
+    assert [a["outcome"] for a in second["attempts"]] == ["ok"]
+    assert _hq_calls(fake)[-1] == [_INSTRUCT_PREFIX + "q"]  # nur noch die Query
+    assert second["usage"]["prompt_tokens"] == 10
+
+
+@pytest.mark.asyncio
+async def test_hq_cold_error_details_and_no_upstream_call() -> None:
+    registry, fake = _registry(rerank_chain="embedding_hq")
+    engine = _engine(registry)
+    strategy = engine._strategy("embedding_hq")
+    with pytest.raises(ProviderError) as info:
+        await strategy.score("q", _docs(10), _ctx(), 5.0)
+    assert info.value.status_code == 503
+    assert info.value.code == "rerank_cold_cache"
+    assert info.value.details == {"missing": 10, "warming": True}
+    assert fake.embedding_calls == []  # sofort, ohne Upstream-Call (Warm-up laeuft noch nicht)
+    await asyncio.gather(*list(engine._warm_tasks))
+
+
+@pytest.mark.asyncio
+async def test_hq_only_chain_cold_is_unavailable_without_cooldown() -> None:
+    registry, _ = _registry(rerank_chain="embedding_hq")
+    with pytest.raises(ProviderError) as info:
+        await _rerank(registry, _docs(10))
+    assert info.value.code == "rerank_unavailable"
+    assert info.value.details["attempts"][0]["outcome"] == "cold_cache"
+    assert not registry._is_cooling_down("rerank", scope="embedding_hq")
+    await asyncio.gather(*list(_live_engine(registry)._warm_tasks))
+
+
+@pytest.mark.asyncio
+async def test_hq_within_max_cold_computes_synchronously() -> None:
+    registry, fake = _registry(rerank_chain="embedding_hq,embedding")
+    docs = _docs(4)  # genau die Grenze
+    data = await _rerank(registry, docs)
+    assert data["strategy"] == "embedding_hq"
+    assert [a["outcome"] for a in data["attempts"]] == ["ok"]
+    assert not _live_engine(registry)._warm_tasks
+    assert _hq_calls(fake) == [[_INSTRUCT_PREFIX + "q", *docs]]
+
+
+@pytest.mark.asyncio
+async def test_hq_max_cold_setting_moves_the_threshold() -> None:
+    registry, _ = _registry(
+        rerank_chain="embedding_hq,embedding", rerank_embedding_hq_max_cold_documents=2
+    )
+    warm = await _rerank(registry, _docs(2))
+    assert warm["strategy"] == "embedding_hq"
+    cold = await _rerank(registry, ["x1", "x2", "x3"])
+    assert cold["attempts"][0]["outcome"] == "cold_cache"
+    await asyncio.gather(*list(_live_engine(registry)._warm_tasks))
+
+
+@pytest.mark.asyncio
+async def test_hq_with_vector_cache_off_behaves_like_embedding() -> None:
+    registry, fake = _registry(rerank_chain="embedding_hq,embedding", rerank_vector_cache_max_mb=0)
+    data = await _rerank(registry, _docs(10))
+    assert data["strategy"] == "embedding_hq"
+    assert [a["outcome"] for a in data["attempts"]] == ["ok"]
+    assert not _live_engine(registry)._warm_tasks
+    assert len(_hq_calls(fake)) == 1
+
+
+@pytest.mark.asyncio
+async def test_hq_cold_with_warmup_disabled_raises_but_does_not_warm() -> None:
+    registry, fake = _registry(rerank_chain="embedding_hq", rerank_warmup_enabled=False)
+    engine = _engine(registry)
+    with pytest.raises(ProviderError) as info:
+        await engine._strategy("embedding_hq").score("q", _docs(10), _ctx(), 5.0)
+    assert info.value.code == "rerank_cold_cache"
+    assert info.value.details == {"missing": 10, "warming": False}
+    assert not engine._warm_tasks and not engine._warm_inflight
+    assert fake.embedding_calls == []
+
+
+@pytest.mark.asyncio
+async def test_warmup_dedupes_same_cold_documents() -> None:
+    registry, fake = _registry()
+    fake.embed_delay_s = 0.05  # Task bleibt zwischen den beiden Aufrufen in-flight
+    engine = _engine(registry)
+    docs = _docs(10)
+
+    assert engine.schedule_warmup(_HQ_MODEL, docs, "r1") is True
+    assert engine.schedule_warmup(_HQ_MODEL, docs, "r2") is True  # laeuft schon
+    assert len(engine._warm_tasks) == 1
+    assert len(engine._warm_inflight) == 10
+    await asyncio.gather(*list(engine._warm_tasks))
+
+    assert len(_hq_calls(fake)) == 1
+    assert not engine._warm_inflight and not engine._warm_tasks
+    assert len(engine.vector_cache) == 10
+    # Alles gecacht → nichts mehr zu tun.
+    assert engine.schedule_warmup(_HQ_MODEL, docs, "r3") is False
+    assert not engine._warm_tasks
+
+
+@pytest.mark.asyncio
+async def test_warmup_only_embeds_not_yet_cached_documents_in_batches() -> None:
+    registry, fake = _registry(rerank_embedding_batch=2)
+    engine = _engine(registry)
+    engine.vector_cache.put(_HQ_MODEL, "d0", [1.0, 0.0])
+    assert engine.schedule_warmup(_HQ_MODEL, _docs(6), "r1") is True
+    await asyncio.gather(*list(engine._warm_tasks))
+    assert _hq_calls(fake) == [["d1", "d2"], ["d3", "d4"], ["d5"]]
+    assert len(engine.vector_cache) == 6
+
+
+@pytest.mark.asyncio
+async def test_warmup_pending_cap_schedules_nothing() -> None:
+    registry, fake = _registry(rerank_warmup_max_pending_documents=1)
+    engine = _engine(registry)
+    assert engine.schedule_warmup(_HQ_MODEL, ["a", "b"], "r1") is False
+    assert not engine._warm_tasks and not engine._warm_inflight
+    assert fake.embedding_calls == []
+
+    # Genau am Deckel geht noch; ein weiteres Dokument darueber nicht mehr.
+    assert engine.schedule_warmup(_HQ_MODEL, ["a"], "r2") is True
+    assert engine.schedule_warmup(_HQ_MODEL, ["c"], "r3") is False
+    assert len(engine._warm_tasks) == 1
+    await asyncio.gather(*list(engine._warm_tasks))
+    assert not engine._warm_inflight
+
+
+@pytest.mark.asyncio
+async def test_warmup_failure_is_logged_not_raised(log_messages: list[str]) -> None:
+    registry, fake = _registry()
+    fake.embed_error = ProviderError("net", status_code=502, code="upstream_network_error")
+    engine = _engine(registry)
+    assert engine.schedule_warmup(_HQ_MODEL, _docs(3), "r1") is True
+
+    results = await asyncio.gather(*list(engine._warm_tasks), return_exceptions=True)
+    assert results == [None]  # Task endet ohne Exception
+    assert not engine._warm_inflight and not engine._warm_tasks
+    assert len(engine.vector_cache) == 0
+    assert any("rerank_warmup_failed" in m for m in log_messages)
+    # Nach dem Fehler darf erneut eingeplant werden (kein haengender in-flight-Schluessel).
+    fake.embed_error = None
+    assert engine.schedule_warmup(_HQ_MODEL, _docs(3), "r2") is True
+    await asyncio.gather(*list(engine._warm_tasks))
+    assert len(engine.vector_cache) == 3
+
+
+@pytest.mark.asyncio
+async def test_warmup_is_skipped_when_vector_cache_is_off() -> None:
+    registry, fake = _registry(rerank_vector_cache_max_mb=0)
+    engine = _engine(registry)
+    assert engine.schedule_warmup(_HQ_MODEL, _docs(3), "r1") is False
+    assert not engine._warm_tasks
+    assert fake.embedding_calls == []
+
+
+@pytest.mark.asyncio
+async def test_run_updates_vector_cache_limits_from_settings() -> None:
+    registry, _ = _registry(rerank_vector_cache_ttl_s=123, rerank_vector_cache_max_mb=3)
+    await _rerank(registry, ["close"])
+    cache = _live_engine(registry).vector_cache
+    assert cache.ttl_s == 123
+    assert cache.max_bytes == 3 * 1024 * 1024
+
+
+def test_default_chain_starts_with_embedding_hq() -> None:
+    settings = Settings(proxy_api_keys="")
+    assert settings.rerank_chain_list == ["embedding_hq", "embedding", "cross_encoder"]
+
+
+# ─── 10. Endpoint ────────────────────────────────────────────────────────────
 
 
 def _endpoint_with_fake_ovh(client, monkeypatch, **settings_overrides: Any) -> _FakeOvh:
@@ -724,3 +1172,31 @@ def test_endpoint_validates_new_request_fields(client, field):
         json={"model": "rerank", "query": "q", "documents": ["a"], **field},
     )
     assert response.status_code == 422
+
+
+# ─── Kuerzungsart je Strategie ───────────────────────────────────────────────
+
+# 4 Tokens Kopf ("Kopf" + Fueller), danach ein Treffer tief im Text.
+_LONG_DOC = "Kopfzeile " + "fueller " * 40 + "Stornierung geht so " + "rest " * 40
+
+
+@pytest.mark.asyncio
+async def test_embedding_cut_is_query_independent_so_vectors_hit_across_queries() -> None:
+    registry, fake = _registry(rerank_cache_ttl_s=0)
+    first = await _rerank(registry, [_LONG_DOC], query="Stornierung", max_doc_tokens=32)
+    second = await _rerank(registry, [_LONG_DOC], query="Kopfzeile", max_doc_tokens=32)
+    head, was_truncated = truncate_text(_LONG_DOC, 32)
+    assert was_truncated
+    assert fake.embedding_calls[0] == ["Stornierung", head]  # Kopfschnitt, nicht query-zentriert
+    assert fake.embedding_calls[1] == ["Kopfzeile"]  # Dokument-Vektor aus dem Cache
+    assert first["truncated_documents"] == second["truncated_documents"] == 1
+
+
+@pytest.mark.asyncio
+async def test_llm_cut_is_query_centred() -> None:
+    registry, fake = _registry(rerank_chain="llm", rerank_llm_doc_tokens=2048)
+    await _rerank(registry, [_LONG_DOC], query="Stornierung", max_doc_tokens=32)
+    centred, _ = truncate_text(_LONG_DOC, 32, query="Stornierung")
+    assert "Stornierung geht so" in centred
+    user = fake.chat_payloads[0]["messages"][1]["content"]
+    assert " ".join(centred.split()) in user

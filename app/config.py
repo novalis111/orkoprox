@@ -512,14 +512,27 @@ class Settings(BaseSettings):
     #   cross_encoder  — TEI-Sidecar (bge-reranker-v2-m3), praezise, aber auf
     #                    CPU langsam; faellt aus der Kette, wenn
     #                    reranker_enabled=false.
-    #   embedding      — Kosinus ueber OVH-Embeddings (bge-m3), ~0,4 s fuer
-    #                    20 Dokumente, fast gratis.
+    #   embedding_hq   — Kosinus ueber das beste Embedding-Modell
+    #                    (bge-multilingual-gemma2 + Instruktions-Praefix auf der
+    #                    QUERY). Messung auf 45 Golden-Fragen: nDCG@5 0,978
+    #                    (bge-m3 0,958, ohne Rerank 0,915). Kalt aber langsam
+    #                    (30 Dokumente a 480 Tokens ~5 s), ein Query-Embedding
+    #                    allein kostet nur ~0,2 s (p50 213 ms, p95 404 ms).
+    #                    Daher laeuft die Strategie nur WARM: Dokument-Vektoren
+    #                    kommen aus dem Vektor-Cache (siehe unten). Fehlen mehr
+    #                    als rerank_embedding_hq_max_cold_documents Vektoren,
+    #                    wirft sie sofort `rerank_cold_cache` (kein Fehler,
+    #                    kein Cooldown), stoesst ein Warm-up im Hintergrund an
+    #                    und die Kette faellt auf die naechste Strategie.
+    #   embedding      — Kosinus ueber OVH-Embeddings (bge-m3), kalt schnell
+    #                    (30 Dokumente ~0,5 s p50), fast gratis. Rechnet
+    #                    fehlende Vektoren immer synchron.
     #   llm            — Listwise-Bewertung (Note 0-3) ueber ein OVH-Chat-Modell.
     #   embedding_llm  — zweistufig: Embedding ueber alle Dokumente, danach LLM
     #                    nur auf den Top-Kandidaten. Faellt das LLM aus, kommt
     #                    das reine Embedding-Ergebnis (partial_fallback).
     # Unbekannte Namen werden ignoriert (mit Warn-Log).
-    rerank_chain: str = "embedding_llm,embedding,cross_encoder"
+    rerank_chain: str = "embedding_hq,embedding,cross_encoder"
     # Latenzbudget einer Anfrage, wenn der Client kein max_latency_ms schickt,
     # und harte Obergrenze fuer client-gewaehlte Budgets.
     rerank_default_budget_ms: int = 2500
@@ -530,15 +543,37 @@ class Settings(BaseSettings):
     # an Wortgrenze). Der Client kann per max_doc_tokens ueberschreiben.
     rerank_max_doc_tokens: int = 512
 
-    # Strategie `embedding`: OVH-Embedding-Modell, Batchgroesse (Eingaben je
-    # Request, Batches laufen parallel), optionales Query-Praefix (manche
-    # Modelle wollen eine Instruktion vor der Frage) und Kalibrierung
-    # Kosinus -> [0,1] per sigmoid((cos - center) / scale).
+    # Strategie `embedding`: OVH-Embedding-Modell und Batchgroesse (Eingaben je
+    # Request, Batches laufen parallel). Query-Instruktion (nur auf der Query,
+    # nie auf Dokumenten) und Kalibrierung Kosinus -> [0,1] per
+    # sigmoid((cos - center) / scale) stehen je Modell in den Embedding-Profilen
+    # (app/providers/reranker.py, `_EMBEDDING_PROFILES`) — die frueheren
+    # Settings rerank_embedding_query_prefix / _calib_center / _calib_scale
+    # entfallen.
     rerank_embedding_model: str = "bge-m3"
     rerank_embedding_batch: int = 24
-    rerank_embedding_query_prefix: str = ""
-    rerank_embedding_calib_center: float = 0.5
-    rerank_embedding_calib_scale: float = 0.08
+
+    # Strategie `embedding_hq`: Modell, und wie viele Dokumente OHNE Vektor im
+    # Cache sie noch synchron nachrechnen darf (darueber: rerank_cold_cache +
+    # Hintergrund-Warm-up). Ein kaltes gemma2-Dokument kostet ~0,18 s
+    # (20 x 480 Tokens p50 3,6 s) — 4 halten den synchronen Nachlauf unter ~1 s.
+    rerank_embedding_hq_model: str = "bge-multilingual-gemma2"
+    rerank_embedding_hq_max_cold_documents: int = 4
+
+    # Dokument-Vektor-Cache (pro Prozess): Schluessel = Modell | sha256(Text),
+    # Wert = L2-normierter float32-Vektor. LRU mit TTL (Sekunden) und
+    # Byte-Budget in MB (0 = Cache aus; ohne Cache laeuft embedding_hq wie
+    # embedding, also synchron).
+    rerank_vector_cache_ttl_s: int = 86400
+    rerank_vector_cache_max_mb: int = 256
+
+    # Hintergrund-Warm-up der Dokument-Vektoren fuer `embedding_hq`: an/aus
+    # (aus = kein Warm-up, kalte Anfragen fallen trotzdem auf die naechste
+    # Strategie), Deckel fuer gleichzeitig ausstehende Dokumente (darueber wird
+    # nichts mehr eingeplant) und Anzahl paralleler Warm-up-Tasks.
+    rerank_warmup_enabled: bool = True
+    rerank_warmup_max_pending_documents: int = 2000
+    rerank_warmup_concurrency: int = 2
 
     # Strategie `llm`: OVH-Chat-Modell fuer die Listwise-Bewertung. Nur die
     # ersten rerank_llm_max_documents Dokumente gehen ins LLM (der Rest bekommt
