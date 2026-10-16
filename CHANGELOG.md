@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drift watch** — `scripts/ovh_modell_drift.py` (exit 0/1/3, `--fix-vorschlag`)
   plus a daily systemd user timer in `deploy/systemd/`.
 
+### Fixed
+- **Hanging local Ollama no longer blocks `classify`/`draft`/`local`** — with a
+  fallback provider behind it, Ollama gets a short time budget
+  (`OLLAMA_FALLBACK_TIMEOUT_SECONDS`, default 20 s, no timeout retries, first-chunk
+  limit for streams) and is skipped for `OLLAMA_COOLDOWN_SECONDS` (60 s) for all
+  aliases after a timeout; previously up to 3 × 300 s passed before OVH was asked.
+
 ### Changed
 - `reason_mid` now points to `gpt-oss-120b` (the former Qwen3-32B is retired);
   `chat_template_kwargs` is stripped for OVH (the endpoint rejects it with 400);

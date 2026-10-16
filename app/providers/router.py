@@ -5,7 +5,7 @@ import asyncio
 import json
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, AsyncIterator, Final
 from uuid import uuid4
 
@@ -640,7 +640,11 @@ class ProviderRegistry:
     def _is_cooling_down(self, provider_name: str, *, scope: str = "") -> bool:
         key = f"{provider_name}:{scope}" if scope else provider_name
         state = self._state.get(key)
-        return bool(state and state.cooldown_until > time.time())
+        if state and state.cooldown_until > time.time():
+            return True
+        # Ollama ist EIN lokaler Host: haengt er fuer einen Alias, haengt er fuer alle.
+        host_state = self._state.get(self._OLLAMA_HOST_KEY) if provider_name == "ollama" else None
+        return bool(host_state and host_state.cooldown_until > time.time())
 
     def _apply_model_policy(
         self,
@@ -859,6 +863,24 @@ class ProviderRegistry:
             return int(self.settings.provider_cooldown_seconds_ocr)
         return int(self.settings.provider_cooldown_seconds)
 
+    _OLLAMA_HOST_KEY: Final[str] = "ollama:__host__"
+    _OLLAMA_HOST_DOWN_CODES: Final[frozenset[str]] = frozenset(
+        {"upstream_timeout", "upstream_network_error"}
+    )
+
+    def _cooldown_seconds_for_provider(
+        self, provider_name: str, scope: str, exc: ProviderError | None
+    ) -> int:
+        """Wie ``_cooldown_seconds_for``, aber Ollama-Haenger sperren laenger.
+
+        Ein Ollama, das auf Timeout/Netzwerkfehler laeuft, soll nicht alle 5 s
+        wieder ein 20-s-Zeitbudget kosten, sondern ``ollama_cooldown_seconds``.
+        """
+        base = self._cooldown_seconds_for(scope, exc)
+        if provider_name == "ollama" and exc is not None and exc.code in self._OLLAMA_HOST_DOWN_CODES:
+            return max(base, int(self.settings.ollama_cooldown_seconds))
+        return base
+
     # Request-spezifische Validierungsfehler des Upstreams. Ein kaputter
     # Payload EINES Consumers (z.B. Prompt > Kontextfenster -> OVH 400
     # "max_tokens must be at least 1") darf NICHT den Provider fuer ALLE
@@ -903,7 +925,17 @@ class ProviderRegistry:
         # Empty scope = legacy global cooldown for backward compat.
         key = f"{provider_name}:{scope}" if scope else provider_name
         state = self._state.setdefault(key, _ProviderState())
-        state.cooldown_until = time.time() + self._cooldown_seconds_for(scope, exc)
+        state.cooldown_until = time.time() + self._cooldown_seconds_for_provider(
+            provider_name, scope, exc
+        )
+        if (
+            provider_name == "ollama"
+            and exc is not None
+            and exc.code in self._OLLAMA_HOST_DOWN_CODES
+        ):
+            self._state.setdefault(self._OLLAMA_HOST_KEY, _ProviderState()).cooldown_until = (
+                state.cooldown_until
+            )
 
     def _should_try_ollama_default_model(
         self,
@@ -978,8 +1010,60 @@ class ProviderRegistry:
         fallback_model = self._configured_fallback_model(candidate_provider, route_key)
         return bool(fallback_model) and fallback_model != attempted_model
 
+    def _ctx_for_candidate(
+        self,
+        ctx: ProviderRequestContext,
+        candidate: str,
+        fallback_chain: list[str],
+    ) -> ProviderRequestContext:
+        """Zeitbudget fuer Ollama, solange danach noch ein Fallback in der Kette steht.
+
+        Ollama (kringer) laeuft lokal und kann haengen, ohne dass der Port
+        zumacht (Modell laedt nicht, GPU belegt): httpx wartet dann bis
+        ``ollama_timeout_seconds`` (300 s), mal ``provider_max_retries + 1``
+        Versuche — der Client ist laengst in seinem eigenen Timeout. Steht
+        hinter Ollama noch OVH in der Kette, gilt deshalb das kurze Budget
+        ``ollama_fallback_timeout_seconds``; ist Ollama der letzte
+        Kandidat, bleibt das grosse Timeout (kein Fallback = Warten lohnt).
+        """
+        if candidate != "ollama":
+            return ctx
+        budget = int(self.settings.ollama_fallback_timeout_seconds)
+        if budget <= 0:
+            return ctx
+        if candidate not in fallback_chain[:-1]:
+            return ctx
+        return replace(ctx, timeout_s=float(budget))
+
+    async def _first_chunk(
+        self,
+        stream: AsyncIterator[bytes],
+        call_ctx: ProviderRequestContext,
+        candidate: str,
+    ) -> bytes:
+        """Erster Stream-Chunk, hoechstens ``call_ctx.timeout_s`` lang (falls gesetzt)."""
+        if not call_ctx.timeout_s:
+            return await anext(stream)
+        try:
+            return await asyncio.wait_for(anext(stream), timeout=call_ctx.timeout_s)
+        except TimeoutError as exc:
+            aclose = getattr(stream, "aclose", None)
+            if aclose is not None:
+                await aclose()
+            raise ProviderError(
+                f"{candidate} timeout (kein erster Chunk in {call_ctx.timeout_s:.0f}s)",
+                status_code=504,
+                code="upstream_timeout",
+                retryable=True,
+            ) from exc
+
     async def _run_with_retry(
-        self, provider: BaseProvider, fn_name: str, *args: Any, **kwargs: Any
+        self,
+        provider: BaseProvider,
+        fn_name: str,
+        *args: Any,
+        retry_timeouts: bool = True,
+        **kwargs: Any,
     ):
         attempts = self.settings.provider_max_retries + 1
         last_exc: Exception | None = None
@@ -991,6 +1075,8 @@ class ProviderRegistry:
             except ProviderError as exc:
                 last_exc = exc
                 if not exc.retryable or attempt == attempts - 1:
+                    break
+                if not retry_timeouts and exc.code == "upstream_timeout":
                     break
                 # Exponentielles Backoff mit cap (P3-6, BUNDLE-A).
                 await asyncio.sleep(
@@ -1020,6 +1106,7 @@ class ProviderRegistry:
         capability_error: ProviderError | None = None
         for candidate in fallback_chain:
             provider = self.get_provider(candidate)
+            call_ctx = self._ctx_for_candidate(ctx, candidate, fallback_chain)
             capability_profile = resolve_provider_capability_profile(
                 candidate,
                 provider,
@@ -1149,7 +1236,11 @@ class ProviderRegistry:
                     policy=attempt_policy,
                 )
                 data = await self._run_with_retry(
-                    provider, "chat_completions", attempt_payload, ctx
+                    provider,
+                    "chat_completions",
+                    attempt_payload,
+                    call_ctx,
+                    retry_timeouts=not call_ctx.timeout_s,
                 )
                 # OVH-Reasoning-Modelle (gpt-oss-20b, Qwen3.5-9B, teils Qwen3-32B)
                 # liefern Output in `message.reasoning` statt `message.content`.
@@ -1262,7 +1353,11 @@ class ProviderRegistry:
                     )
                     try:
                         data = await self._run_with_retry(
-                            provider, "chat_completions", retry_payload, ctx
+                            provider,
+                            "chat_completions",
+                            retry_payload,
+                            call_ctx,
+                            retry_timeouts=not call_ctx.timeout_s,
                         )
                         route_debug = {
                             "raw_model": raw_model,
@@ -1315,7 +1410,11 @@ class ProviderRegistry:
                     )
                     try:
                         data = await self._run_with_retry(
-                            provider, "chat_completions", retry_payload, ctx
+                            provider,
+                            "chat_completions",
+                            retry_payload,
+                            call_ctx,
+                            retry_timeouts=not call_ctx.timeout_s,
                         )
                         # Same guards as the primary success path (lift
                         # reasoning-only content, then check for empty) — the
@@ -1542,6 +1641,7 @@ class ProviderRegistry:
 
         for candidate in fallback_chain:
             provider = self.get_provider(candidate)
+            call_ctx = self._ctx_for_candidate(ctx, candidate, fallback_chain)
             capability_profile = resolve_provider_capability_profile(
                 candidate,
                 provider,
@@ -1672,8 +1772,8 @@ class ProviderRegistry:
                         candidate_verification_level=capability_profile.verification_level,
                         policy=attempt_policy,
                     )
-                    stream = provider.chat_completions_stream(attempt_payload, ctx)
-                    first_chunk = await anext(stream)
+                    stream = provider.chat_completions_stream(attempt_payload, call_ctx)
+                    first_chunk = await self._first_chunk(stream, call_ctx, candidate)
                     route_debug = {
                         "raw_model": raw_model,
                         "resolved_provider": provider_name,
@@ -1711,7 +1811,11 @@ class ProviderRegistry:
                     )
                 except NotImplementedError:
                     data = await self._run_with_retry(
-                        provider, "chat_completions", candidate_payload, ctx
+                        provider,
+                        "chat_completions",
+                        candidate_payload,
+                        call_ctx,
+                        retry_timeouts=not call_ctx.timeout_s,
                     )
                     text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
 
@@ -1792,8 +1896,8 @@ class ProviderRegistry:
                             policy=retry_policy,
                         )
                         try:
-                            stream = provider.chat_completions_stream(retry_payload, ctx)
-                            first_chunk = await anext(stream)
+                            stream = provider.chat_completions_stream(retry_payload, call_ctx)
+                            first_chunk = await self._first_chunk(stream, call_ctx, candidate)
                             route_debug = {
                                 "raw_model": raw_model,
                                 "resolved_provider": provider_name,
@@ -1833,6 +1937,8 @@ class ProviderRegistry:
                             exc = retry_exc
                     last_error = exc
                     should_retry = exc.retryable and attempt < attempts - 1
+                    if call_ctx.timeout_s and exc.code == "upstream_timeout":
+                        should_retry = False
                     log_event(
                         logger,
                         "route_candidate_failed",

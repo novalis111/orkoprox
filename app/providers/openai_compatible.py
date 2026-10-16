@@ -249,6 +249,13 @@ class OpenAICompatibleProvider(BaseProvider):
 
         return f"{self.name} error {status}"
 
+    def _effective_timeout_s(self, ctx: ProviderRequestContext) -> float:
+        """Provider-Timeout, gedeckelt durch das Zeitbudget des Routers (ctx.timeout_s)."""
+        budget = getattr(ctx, "timeout_s", None)
+        if budget and budget < self.timeout_s:
+            return float(budget)
+        return float(self.timeout_s)
+
     async def chat_completions(
         self, payload: dict[str, Any], ctx: ProviderRequestContext
     ) -> dict[str, Any]:
@@ -257,7 +264,7 @@ class OpenAICompatibleProvider(BaseProvider):
             payload["model"] = self.default_model
 
         url = f"{self.base_url}/chat/completions"
-        timeout = httpx.Timeout(self.timeout_s)
+        timeout = httpx.Timeout(self._effective_timeout_s(ctx))
 
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
@@ -301,7 +308,10 @@ class OpenAICompatibleProvider(BaseProvider):
         payload["stream"] = True
 
         url = f"{self.base_url}/chat/completions"
-        timeout = httpx.Timeout(self.timeout_s)
+        # Streams: das Zeitbudget gilt nur fuer den Verbindungsaufbau; die Wartezeit
+        # auf den ersten Chunk begrenzt der Router (Router._first_chunk), damit
+        # ein langsamer, aber laufender Stream nicht mittendrin abreisst.
+        timeout = httpx.Timeout(self.timeout_s, connect=self._effective_timeout_s(ctx))
         client = httpx.AsyncClient(timeout=timeout)
 
         try:

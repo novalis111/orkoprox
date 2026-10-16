@@ -29,6 +29,10 @@ class ProviderRequestContext:
     # min_completion_tokens-Floor. Wird via X-Health-Probe: 1 Header aktiviert.
     # Liveness-Checks sollen mit max_tokens=5 billig bleiben.
     is_health_probe: bool = False
+    # Optionales Zeitbudget (Sekunden) fuer diesen einen Provider-Aufruf; gesetzt
+    # vom Router, wenn hinter dem Provider noch ein Fallback in der Kette steht.
+    # Gilt nur, wenn es kleiner ist als das Provider-Timeout.
+    timeout_s: float | None = None
 
 
 class ProviderError(Exception):

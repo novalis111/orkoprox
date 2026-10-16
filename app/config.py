@@ -158,6 +158,12 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://127.0.0.1:11434/v1"
     ollama_default_model: str = "qwen3:14b"
     ollama_timeout_seconds: int = 300
+    # Zeitbudget fuer Ollama, solange hinter ihm noch ein Fallback-Provider (OVH)
+    # in der Kette steht: haengt Ollama laenger, wird auf OVH gefallbackt statt
+    # bis ollama_timeout_seconds zu warten. 0 = aus (altes Verhalten).
+    ollama_fallback_timeout_seconds: int = 20
+    # Cooldown nach Ollama-Timeout/Netzwerkfehler (pro Alias-Scope).
+    ollama_cooldown_seconds: int = 60
 
     # ── Custom OpenAI-compatible providers (Baseten, Groq, Together, …) ──────
     # Register any number of additional OpenAI-API-compatible backends without a

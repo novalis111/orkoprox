@@ -36,6 +36,9 @@ override the built-in defaults.
 | `OVH_CATALOG_LIVE_ENABLED` | `true` | Check the model list against the provider's live `/v1/models` (see below) |
 | `OVH_CATALOG_TTL_SECONDS` | `300` | How long a fetched live model list is trusted |
 | `OVH_CATALOG_TIMEOUT_SECONDS` | `4.0` | Timeout for the live model-list fetch |
+| `OLLAMA_TIMEOUT_SECONDS` | `300` | Upstream timeout of the local Ollama when it is the last candidate in the chain |
+| `OLLAMA_FALLBACK_TIMEOUT_SECONDS` | `20` | Time budget for Ollama while a fallback provider still follows in the chain (`0` = off) |
+| `OLLAMA_COOLDOWN_SECONDS` | `60` | Cooldown for Ollama (all aliases) after a timeout or network error |
 
 ### Live model catalog & retired models
 
@@ -56,6 +59,17 @@ redirected to a documented successor (`OVH_DEPRECATED_MODELS` in
 the alias map, the retired-model table and the model cheatsheet, and probes the
 aliases (exit 0 = clean, 1 = drift, 3 = not verifiable). A daily systemd user
 timer is provided in `deploy/systemd/orkoprox-ovh-drift.{service,timer}`.
+
+### Hanging local Ollama
+
+`classify` / `draft` / `local` run on the local Ollama first (`FALLBACK_PROVIDERS_*=ollama,ovh`).
+An Ollama that accepts connections but never answers (model not loading, GPU busy)
+used to block each request for `OLLAMA_TIMEOUT_SECONDS` times the retry count.
+While a fallback follows in the chain, Ollama now gets only
+`OLLAMA_FALLBACK_TIMEOUT_SECONDS` (no timeout retries; for streams the wait for
+the first chunk), then the request goes to OVH. After such a timeout Ollama is
+skipped for `OLLAMA_COOLDOWN_SECONDS` for every alias. An Ollama that is the last
+candidate keeps the long timeout.
 
 ## Limits, budgets & guardrails
 
