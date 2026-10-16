@@ -995,32 +995,59 @@ async def rerank(
     x_api_key: str | None = Header(default=None),
     authorization: str | None = Header(default=None),
 ) -> JSONResponse:
-    """Cross-Encoder-Reranking via self-hosted TEI-Sidecar.
+    """Reranking als Strategie-Kette mit Latenzbudget (Cohere-/Jina-kompatibel).
 
-    Cohere-/Jina-kompatibler Endpoint. Reranking nutzt das
-    `bge-reranker-v2-m3`-Modell im `reranker`-Docker-Sidecar — OVH und
-    Mistral bieten KEINEN Rerank-Endpoint (verifiziert: 404). Analogie zum
-    Whisper-Sidecar fuer ASR.
+    OVH und Mistral bieten KEINEN Rerank-Endpoint (verifiziert: 404). Der
+    Proxy probiert deshalb eine konfigurierbare Kette (`RERANK_CHAIN`):
+    `embedding_llm` (OVH-Embeddings + LLM auf den Top-Kandidaten), `embedding`
+    (Kosinus ueber OVH-bge-m3), `llm` (Listwise-Bewertung), `cross_encoder`
+    (TEI-Sidecar). Jede Strategie laeuft unter dem Latenzbudget; scheitert sie,
+    greift die naechste. Dokumente werden vorher gekuerzt, Scores gecacht.
 
-    Request (Cohere-/Jina-Spec):
+    Request:
       {
-        "model": "bge-reranker-v2-m3" oder "rerank" (egal — es gibt nur
-                  einen Reranker),
-        "query": "...",            (Pflicht)
-        "documents": ["...", ...], (Pflicht)
-        "top_n": 5,                (optional — Ergebnis abschneiden)
-        "return_documents": false  (optional — Originaltext anhaengen)
+        "model": "rerank" | "default" | "bge-reranker-v2-m3" (Altname) → konfigurierte
+                 Kette; "rerank:embedding" | "rerank:llm" | "rerank:embedding_llm" |
+                 "rerank:cross_encoder" → genau diese Strategie; sonst 400
+                 rerank_unknown_strategy,
+        "query": "...",              (Pflicht)
+        "documents": ["...", ...],   (Pflicht, max. RERANK_MAX_DOCUMENTS, sonst
+                                      400 rerank_too_many_documents)
+        "top_n": 5,                  (optional — Ergebnis abschneiden)
+        "return_documents": false,   (optional — ORIGINAL-Text anhaengen)
+        "max_latency_ms": 2500,      (optional, 100..60000 — Budget der Kette,
+                                      geklemmt auf RERANK_MAX_BUDGET_MS)
+        "max_doc_tokens": 512,       (optional, 16..2048 — Kuerzung je Dokument)
+        "allow_degraded": false      (optional — scheitert alles: Eingabereihenfolge
+                                      mit relevance_score=null statt Fehler)
       }
-    Response:
+    Response (200):
       {
-        "model": "...",
-        "results": [{"index": int, "relevance_score": float,
+        "model": "<tatsaechliches Modell>", "provider": "ovh|reranker|none",
+        "strategy": "<name>|none",
+        "results": [{"index": int, "relevance_score": float|null,
                      "document": {"text": "..."}?}, ...],
-        "usage": {"prompt_tokens": int, "total_tokens": int}
+        "usage": {"prompt_tokens", "completion_tokens", "total_tokens"},
+        "latency_ms": int, "truncated": bool, "truncated_documents": int,
+        "cached_documents": int, "degraded": bool,
+        "partial_fallback": "embedding"|null,
+        "attempts": [{"strategy", "outcome", "latency_ms"}, ...]
       }
+    Header: X-Rerank-Strategy, X-Rerank-Latency-Ms, X-Rerank-Degraded.
+    Fehler: alle Strategien scheitern → 504 rerank_budget_exceeded (Budget/Timeout
+    beteiligt) bzw. 503 rerank_unavailable; `details.attempts` nennt jeden Versuch.
     """
     auth_key = _enforce_internal_auth(x_api_key, authorization)
     _enforce_metering_budget(auth_key)
+
+    max_documents = int(provider_registry.settings.rerank_max_documents)
+    if len(body.documents) > max_documents:
+        raise ProxyError(
+            http_status=400,
+            code="rerank_too_many_documents",
+            message=f"documents has {len(body.documents)} entries; limit is {max_documents}",
+            details={"max_documents": max_documents, "received": len(body.documents)},
+        )
 
     payload: dict[str, Any] = body.model_dump(exclude_none=True)
     ctx = _make_request_context(request)
@@ -1063,13 +1090,16 @@ async def rerank(
             route_debug=route_debug,
         )
         resp = JSONResponse(data)
+        resp.headers["X-Rerank-Strategy"] = str(data.get("strategy", ""))
+        resp.headers["X-Rerank-Latency-Ms"] = str(data.get("latency_ms", int(elapsed_ms)))
+        resp.headers["X-Rerank-Degraded"] = "true" if data.get("degraded") else "false"
         return _add_metering_headers(resp, auth_key, usage_after)
     except ProviderError as exc:
-        # Reranking hat nur EINEN Provider (das Sidecar) — kein Fallback.
-        # Status-Code wird 1:1 durchgereicht (NICHT ueber
-        # _normalize_provider_error, das 5xx auf 502 klemmt): so bleiben
-        # 503 reranker_unavailable / 504 reranker_timeout fuer Konsumenten
-        # eindeutig diagnostizierbar. Analog zum Whisper-Endpoint.
+        # Die Strategie-Kette (Fallback, Budget) lebt im Router. Der Status-Code
+        # wird 1:1 durchgereicht (NICHT ueber _normalize_provider_error, das 5xx
+        # auf 502 klemmt): so bleiben 503 rerank_unavailable / 504
+        # rerank_budget_exceeded fuer Konsumenten eindeutig diagnostizierbar,
+        # `details.attempts` nennt jeden Versuch. Analog zum Whisper-Endpoint.
         err = ProxyError(
             http_status=exc.status_code,
             code=exc.code,

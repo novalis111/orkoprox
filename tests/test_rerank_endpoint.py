@@ -1,6 +1,8 @@
-"""Contract tests for the /v1/rerank endpoint.
+"""Contract tests for the /v1/rerank endpoint (Sidecar-/cross_encoder-Pfad).
 
-Reranking runs via the TEI sidecar (`reranker` provider). There are
+Diese Tests pinnen die Kette auf die Strategie ``cross_encoder`` (TEI-Sidecar,
+`reranker` provider). Die Strategien ``embedding`` / ``llm`` / ``embedding_llm``,
+Budget und Cache testet ``tests/test_rerank_strategies.py``. There are
 NO real network calls in these tests — httpx is mocked.
 """
 
@@ -66,7 +68,8 @@ def _install_fake_httpx(
 
     Aktiviert zugleich ``reranker_enabled`` auf den Settings, die der Router
     konsultiert — der Sidecar ist seit 2026-06 per Default AUS (2.3 GB opt-in),
-    aber diese Tests prüfen ja gerade den AKTIVEN Rerank-Pfad."""
+    aber diese Tests prüfen ja gerade den AKTIVEN Rerank-Pfad. Die Kette wird auf
+    ``cross_encoder`` gepinnt (Default-Kette würde OVH anfragen)."""
     import app.main as main_mod
     import app.providers.reranker as reranker_mod
 
@@ -75,6 +78,9 @@ def _install_fake_httpx(
     monkeypatch.setattr(reranker_mod.httpx, "AsyncClient", _FakeAsyncClient)
     monkeypatch.setattr(
         main_mod.provider_registry.settings, "reranker_enabled", True, raising=False
+    )
+    monkeypatch.setattr(
+        main_mod.provider_registry.settings, "rerank_chain", "cross_encoder", raising=False
     )
 
 
@@ -89,6 +95,10 @@ def test_rerank_disabled_by_default_returns_503(client, monkeypatch):
 
     monkeypatch.setattr(
         main_mod.provider_registry.settings, "reranker_enabled", False, raising=False
+    )
+    # Nur cross_encoder konfiguriert + Sidecar aus → Kette leer → 503.
+    monkeypatch.setattr(
+        main_mod.provider_registry.settings, "rerank_chain", "cross_encoder", raising=False
     )
     response = client.post(
         "/v1/rerank",
@@ -192,6 +202,13 @@ def test_rerank_returns_cohere_compatible_contract(client, monkeypatch):
     assert results[0]["index"] == 1
     # Ohne return_documents kein document-Feld
     assert results[0].get("document") is None
+    # Kennzeichnung der Strategie-Kette
+    assert body["strategy"] == "cross_encoder"
+    assert body["provider"] == "reranker"
+    assert body["degraded"] is False
+    assert body["partial_fallback"] is None
+    assert response.headers["x-rerank-strategy"] == "cross_encoder"
+    assert response.headers["x-rerank-degraded"] == "false"
 
 
 def test_rerank_top_n_truncates(client, monkeypatch):
@@ -255,7 +272,12 @@ def test_rerank_sidecar_down_returns_clean_error(client, monkeypatch):
     )
     assert response.status_code == 503
     body = response.json()
-    assert body.get("code") == "reranker_unavailable"
+    # Alle Strategien der Kette gescheitert → 503 rerank_unavailable; der
+    # Einzelfehler steht in details.attempts.
+    assert body.get("code") == "rerank_unavailable"
+    attempts = body["details"]["attempts"]
+    assert attempts[0]["strategy"] == "cross_encoder"
+    assert attempts[0]["outcome"] == "rerank_unavailable"
 
 
 def test_rerank_sidecar_timeout_returns_504(client, monkeypatch):
@@ -266,24 +288,27 @@ def test_rerank_sidecar_timeout_returns_504(client, monkeypatch):
         json={"model": "rerank", "query": "q", "documents": ["a", "b"]},
     )
     assert response.status_code == 504
-    assert response.json().get("code") == "reranker_timeout"
+    assert response.json().get("code") == "rerank_budget_exceeded"
+    assert response.json()["details"]["attempts"][0]["outcome"] == "rerank_timeout"
 
 
-def test_rerank_sidecar_http_error_returns_502(client, monkeypatch):
+def test_rerank_sidecar_http_error_returns_503(client, monkeypatch):
     _install_fake_httpx(monkeypatch, "http_error", [])
     response = client.post(
         "/v1/rerank",
         headers={"x-api-key": "test-key"},
         json={"model": "rerank", "query": "q", "documents": ["a", "b"]},
     )
-    assert response.status_code == 502
-    assert response.json().get("code") == "reranker_upstream_error"
+    assert response.status_code == 503
+    assert response.json().get("code") == "rerank_unavailable"
+    assert response.json()["details"]["attempts"][0]["outcome"] == "rerank_upstream_error"
 
 
 def test_rerank_disabled_returns_503(client, monkeypatch):
     import app.main
 
     monkeypatch.setattr(app.main.provider_registry.settings, "reranker_enabled", False)
+    monkeypatch.setattr(app.main.provider_registry.settings, "rerank_chain", "cross_encoder")
     response = client.post(
         "/v1/rerank",
         headers={"x-api-key": "test-key"},

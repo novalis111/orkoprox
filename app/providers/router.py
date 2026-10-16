@@ -26,7 +26,7 @@ from app.providers.capability_matrix import (
 )
 from app.providers.ollama import OllamaProvider
 from app.providers.openai_compatible import OpenAICompatibleProvider
-from app.providers.reranker import RerankerProvider
+from app.providers.reranker import RerankEngine, RerankerProvider
 from app.providers.stub import StubProvider
 
 logger = logging.getLogger("llm-unified-proxy")
@@ -1447,63 +1447,27 @@ class ProviderRegistry:
             )
         )
 
+    # Eine Rerank-Engine je Registry (Strategie-Kette, Budget, Score-Cache).
+    _rerank_engine: RerankEngine | None = None
+
     async def rerank(
         self,
         raw_model: str,
         payload: dict[str, Any],
         ctx: ProviderRequestContext,
     ) -> tuple[str, str, dict[str, Any], dict[str, Any]]:
-        """Cross-Encoder-Reranking via TEI-Sidecar.
+        """Reranking als Strategie-Kette mit Latenzbudget und Score-Cache.
 
-        Es gibt nur EINEN Reranker-Provider (das `reranker`-Sidecar) — keine
-        Fallback-Kette noetig. Bei Sidecar-Down propagiert die klare
-        ProviderError (`reranker_unavailable`) sauber nach oben.
+        Die Logik lebt in ``app.providers.reranker.RerankEngine`` (Strategien
+        ``cross_encoder`` / ``embedding`` / ``llm`` / ``embedding_llm``). Der
+        Router stellt nur die Cooldown-Helfer (Scope ``rerank:<strategie>``)
+        und die Provider (``ovh``, ``reranker``) bereit.
+
+        Rueckgabe: ``(provider_name, resolved_model, data, route_debug)``.
         """
-        if not self.settings.reranker_enabled:
-            raise ProviderError(
-                "reranking is disabled",
-                status_code=503,
-                code="reranker_disabled",
-            )
-
-        provider = self.get_provider("reranker")
-        candidate_model = self.settings.reranker_model
-        candidate_payload = dict(payload)
-        candidate_payload["model"] = candidate_model
-
-        try:
-            data = await provider.rerank(candidate_payload, ctx)
-        except ProviderError as exc:
-            log_event(
-                logger,
-                "rerank_failed",
-                request_id=ctx.request_id,
-                stream=False,
-                raw_model=raw_model,
-                selected_provider="reranker",
-                selected_model=candidate_model,
-                error_code=exc.code,
-                error_status=exc.status_code,
-                error_message=str(exc),
-            )
-            raise
-
-        route_debug = {
-            "raw_model": raw_model,
-            "selected_provider": "reranker",
-            "selected_model": candidate_model,
-            "fallback_chain": ["reranker"],
-        }
-        log_event(
-            logger,
-            "rerank_success",
-            request_id=ctx.request_id,
-            stream=False,
-            raw_model=raw_model,
-            selected_provider="reranker",
-            selected_model=candidate_model,
-        )
-        return provider.name, candidate_model, data, route_debug
+        if self._rerank_engine is None:
+            self._rerank_engine = RerankEngine(self)
+        return await self._rerank_engine.run(raw_model, payload, ctx)
 
     async def chat_completions_stream(
         self,

@@ -5,6 +5,7 @@ from typing import Any, Literal
 from pydantic import (
     BaseModel,
     ConfigDict,
+    Field,
     field_validator,
     model_validator,
 )
@@ -119,6 +120,13 @@ class RerankRequest(BaseModel):
     documents: list[str]
     top_n: int | None = None
     return_documents: bool = False
+    # Latenzbudget fuer die gesamte Strategie-Kette (ms). None = Server-Default.
+    max_latency_ms: int | None = Field(default=None, ge=100, le=60000)
+    # Kuerzung je Dokument in Tokens (~ Zeichen/4). None = Server-Default.
+    max_doc_tokens: int | None = Field(default=None, ge=16, le=2048)
+    # True: scheitern alle Strategien, kommt die Eingabereihenfolge mit
+    # relevance_score=null und degraded=true statt eines Fehlers.
+    allow_degraded: bool = False
 
     @field_validator("model")
     @classmethod

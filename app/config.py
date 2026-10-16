@@ -500,6 +500,59 @@ class Settings(BaseSettings):
     # TEI rerank is cheap + fast (CPU cross-encoder, a few ms per doc).
     # 30s covers large batches (top_n over hundreds of documents) with margin.
     reranker_timeout_s: float = 30.0
+    # Max. Dokumente pro TEI-Request. Groessere Listen werden vom Proxy in
+    # sequenzielle Batches zerlegt (CPU-Sidecar: 0,45-0,9 s/Dokument).
+    reranker_max_client_batch: int = 32
+
+    # ─── Reranking: Strategie-Kette mit Latenzbudget ──────────────────────
+    # /v1/rerank ist eine KETTE von Strategien. Jede Strategie liefert pro
+    # Dokument einen normierten Score in [0,1] (monoton: groesser = relevanter).
+    # Die Kette wird der Reihe nach probiert; scheitert eine Strategie (Fehler,
+    # Budget, Cooldown), uebernimmt die naechste. Verfuegbare Strategien:
+    #   cross_encoder  — TEI-Sidecar (bge-reranker-v2-m3), praezise, aber auf
+    #                    CPU langsam; faellt aus der Kette, wenn
+    #                    reranker_enabled=false.
+    #   embedding      — Kosinus ueber OVH-Embeddings (bge-m3), ~0,4 s fuer
+    #                    20 Dokumente, fast gratis.
+    #   llm            — Listwise-Bewertung (Note 0-3) ueber ein OVH-Chat-Modell.
+    #   embedding_llm  — zweistufig: Embedding ueber alle Dokumente, danach LLM
+    #                    nur auf den Top-Kandidaten. Faellt das LLM aus, kommt
+    #                    das reine Embedding-Ergebnis (partial_fallback).
+    # Unbekannte Namen werden ignoriert (mit Warn-Log).
+    rerank_chain: str = "embedding_llm,embedding,cross_encoder"
+    # Latenzbudget einer Anfrage, wenn der Client kein max_latency_ms schickt,
+    # und harte Obergrenze fuer client-gewaehlte Budgets.
+    rerank_default_budget_ms: int = 2500
+    rerank_max_budget_ms: int = 30000
+    # Harte Obergrenze der Kandidatenliste (darueber 400 rerank_too_many_documents).
+    rerank_max_documents: int = 200
+    # Default-Kuerzung je Dokument vor JEDER Strategie (Tokens ~ Zeichen/4,
+    # an Wortgrenze). Der Client kann per max_doc_tokens ueberschreiben.
+    rerank_max_doc_tokens: int = 512
+
+    # Strategie `embedding`: OVH-Embedding-Modell, Batchgroesse (Eingaben je
+    # Request, Batches laufen parallel), optionales Query-Praefix (manche
+    # Modelle wollen eine Instruktion vor der Frage) und Kalibrierung
+    # Kosinus -> [0,1] per sigmoid((cos - center) / scale).
+    rerank_embedding_model: str = "bge-m3"
+    rerank_embedding_batch: int = 24
+    rerank_embedding_query_prefix: str = ""
+    rerank_embedding_calib_center: float = 0.5
+    rerank_embedding_calib_scale: float = 0.08
+
+    # Strategie `llm`: OVH-Chat-Modell fuer die Listwise-Bewertung. Nur die
+    # ersten rerank_llm_max_documents Dokumente gehen ins LLM (der Rest bekommt
+    # Score 0.0), jedes auf rerank_llm_doc_tokens Tokens gekuerzt. Die Noten
+    # 0,1,2,3 werden ueber rerank_llm_grade_scores auf [0,1] abgebildet.
+    rerank_llm_model: str = "Mistral-Small-3.2-24B-Instruct-2506"
+    rerank_llm_max_documents: int = 12
+    rerank_llm_doc_tokens: int = 120
+    rerank_llm_grade_scores: str = "0.02,0.25,0.6,0.95"
+
+    # Score-Cache (pro Prozess): Schluessel = Strategie | Modell | Query | Dokument.
+    # TTL in Sekunden, LRU-Deckel in Eintraegen. 0 = Cache aus.
+    rerank_cache_ttl_s: int = 900
+    rerank_cache_max_entries: int = 20000
 
     metrics_enabled: bool = True
 
@@ -535,6 +588,16 @@ class Settings(BaseSettings):
     def admin_keys(self) -> set[str]:
         """Keys allowed on the admin plane (/v1/admin/*). Strictly separate."""
         return {x.strip() for x in self.admin_api_keys.split(",") if x.strip()}
+
+    @property
+    def rerank_chain_list(self) -> list[str]:
+        """Geordnete Strategienamen der Rerank-Kette (lowercase, ohne Duplikate)."""
+        seen: list[str] = []
+        for raw in self.rerank_chain.split(","):
+            name = raw.strip().lower()
+            if name and name not in seen:
+                seen.append(name)
+        return seen
 
     @property
     def escalation_cascade_tiers(self) -> list[str]:
