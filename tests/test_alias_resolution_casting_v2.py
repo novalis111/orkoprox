@@ -7,7 +7,7 @@ These finer reasoning tiers sit between the chat and reason/xhigh tiers.
 Mapping (authoritative source: app/config.py):
 - reason_lite   = ovh/gpt-oss-20b   (small reasoning model, 131k context)
 - long_context  = ovh/Qwen3.5-9B    (262k context)
-- reason_mid    = ovh/Qwen3-32B     (mid-tier reasoner, 32k context)
+- reason_mid    = ovh/gpt-oss-120b  (mid-tier reasoner; Qwen3-32B bei OVH entfernt 2026-10-16)
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def test_settings_defaults_for_casting_v2_aliases():
     s = _settings()
     assert s.model_alias_reason_lite == "ovh/gpt-oss-20b"
     assert s.model_alias_long_context == "ovh/Qwen3.5-9B"
-    assert s.model_alias_reason_mid == "ovh/Qwen3-32B"
+    assert s.model_alias_reason_mid == "ovh/gpt-oss-120b"
 
 
 def test_fallback_providers_for_casting_v2_default_to_ovh():
@@ -94,13 +94,14 @@ def test_resolve_long_context_to_qwen35_9b():
     assert decision.preferred_model == "Qwen3.5-9B"
 
 
-def test_resolve_reason_mid_to_qwen3_32b():
-    """`reason_mid` → ovh/Qwen3-32B (Mid-Tier-Reasoner)."""
+def test_resolve_reason_mid_to_gpt_oss_120b():
+    """`reason_mid` → ovh/gpt-oss-120b (Qwen3-32B ist bei OVH entfernt)."""
     s = _settings()
     registry = ProviderRegistry(settings=s)
     decision = registry._resolve_route_decision("reason_mid")
     assert decision.preferred_provider == "ovh"
-    assert decision.preferred_model == "Qwen3-32B"
+    assert decision.preferred_model == "gpt-oss-120b"
+    assert decision.deprecation is None
 
 
 def test_resolve_reason_unchanged_after_casting_v2():

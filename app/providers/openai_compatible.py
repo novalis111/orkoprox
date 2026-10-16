@@ -39,6 +39,7 @@ class OpenAICompatibleProvider(BaseProvider):
         default_model: str,
         timeout_s: int,
         requires_api_key: bool = True,
+        unsupported_params: frozenset[str] = frozenset(),
     ):
         self.name = name
         self.base_url = base_url.rstrip("/")
@@ -46,6 +47,9 @@ class OpenAICompatibleProvider(BaseProvider):
         self.default_model = default_model
         self.timeout_s = timeout_s
         self.requires_api_key = requires_api_key
+        # Request-Felder, die der Upstream mit 400 ablehnt (OVH: `chat_template_kwargs`
+        # fuer ALLE Chat-Modelle, live 2026-10-16) — werden vor dem Versand entfernt.
+        self.unsupported_params = unsupported_params
         self.supports_stream = True
 
     def _headers(self, ctx: ProviderRequestContext) -> dict[str, str]:
@@ -76,6 +80,9 @@ class OpenAICompatibleProvider(BaseProvider):
         Format wird von OVH mit 422 abgelehnt.
         """
         sanitized = dict(payload)
+
+        for param in self.unsupported_params:
+            sanitized.pop(param, None)
 
         # OpenAI-Spec-Drift (Aug 2024) — response_format json_schema:
         # ALT (clients senden noch oft):

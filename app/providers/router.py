@@ -26,12 +26,18 @@ from app.providers.capability_matrix import (
     resolve_provider_capability_profile,
 )
 from app.providers.ollama import OllamaProvider
+from app.providers.ovh_catalog import DeprecatedModel, find_deprecated_model
 from app.providers.openai_compatible import OpenAICompatibleProvider
 from app.providers.reranker import RerankEngine, RerankerProvider
 from app.providers.stub import StubProvider
 
 logger = logging.getLogger("llm-unified-proxy")
 
+
+# Request-Felder, die OVH AI Endpoints ablehnen ("feature ... is not currently
+# supported", HTTP 400). Der Proxy entfernt sie, statt den Client in einen 400
+# laufen zu lassen. Gemessen gegen alle Chat-Modelle der Live-Liste.
+OVH_UNSUPPORTED_PARAMS: Final[frozenset[str]] = frozenset({"chat_template_kwargs"})
 
 PROVIDER_ALIASES = {
     "ovh": "ovh",
@@ -84,11 +90,13 @@ _REASONING_MODEL_MARKERS: tuple[str, ...] = (
     "thinker",          # generischer Thinking-Marker
     "thinking",         # GLM preserved-thinking, Qwen3 <think>-Modelle
     "reason",           # Modelle die "reason" im Namen tragen
-    "qwen3.5",          # Qwen3.5-Familie (z.B. Qwen3.5-397B-A17B) — Thinking-Modelle,
-                        # OVH-Passthrough 2026-07-19: ohne Marker greift der
+    "qwen3.",           # Qwen3.x-Familie (3.5-9B/-397B, 3.6-27B, 3.8-27B) — Thinking-
+                        # Modelle, OVH-Passthrough 2026-07-19: ohne Marker greift der
                         # Reasoning-Floor nicht, <think> schneidet bei knappem
-                        # max_tokens mitten im Denkprozess ab.
-    "qwen3.6",          # Qwen3.6-Familie (z.B. Qwen3.6-27B) — dito.
+                        # max_tokens mitten im Denkprozess ab. Live 2026-10-16: auch
+                        # Qwen3.8-27B liefert bei max_tokens=50 leeren content
+                        # (finish_reason=length). Bewusst mit Punkt: trifft jede
+                        # kuenftige Qwen3.x-Version, nicht Qwen3-Embedding/-Guard.
 )
 
 # Modelle, die den Marker faelschlich enthalten, aber KEIN Reasoning machen —
@@ -120,8 +128,7 @@ _REASONING_MODEL_EXCEPTIONS: frozenset[str] = frozenset()
 # hier den Marker + Headroom ergaenzen (Benchmark-Beleg im Kommentar).
 # Matching analog zu _REASONING_MODEL_MARKERS: erster passender Marker gewinnt.
 _REASONING_MODEL_HIGH_FLOOR: Final[dict[str, int]] = {
-    "qwen3.5": 24000,
-    "qwen3.6": 24000,
+    "qwen3.": 24000,
 }
 
 
@@ -174,6 +181,21 @@ class _RouteDecision:
     preferred_provider: str
     preferred_model: str
     route_key: str
+    # Gesetzt, wenn das angefragte OVH-Modell bei OVH entfernt wurde und auf
+    # seinen Nachfolger umgeleitet ist (`preferred_model` ist dann der Nachfolger).
+    deprecation: DeprecatedModel | None = None
+
+    def debug_fields(self) -> dict[str, Any]:
+        """Zusatzfelder fuer `route_debug` (Antwort-Header + Log)."""
+        if self.deprecation is None:
+            return {}
+        return {
+            "deprecated_model": {
+                "requested": self.deprecation.name,
+                "successor": self.deprecation.successor,
+                "since": self.deprecation.since,
+            }
+        }
 
 
 @dataclass(frozen=True)
@@ -229,6 +251,9 @@ class ProviderRegistry:
                 api_key=self.settings.ovh_api_key,
                 default_model=self.settings.ovh_model,
                 timeout_s=self.settings.request_timeout_seconds,
+                # OVH weist `chat_template_kwargs` (z.B. enable_thinking) bei jedem
+                # Chat-Modell mit 400 ab (live 2026-10-16, Qwen3.5/3.6/3.8, gpt-oss).
+                unsupported_params=OVH_UNSUPPORTED_PARAMS,
             )
         if name == "mistral_lp":
             # Mistral La Plateforme — premium provider.
@@ -338,6 +363,33 @@ class ProviderRegistry:
         return set(self.settings.custom_provider_configs().keys())
 
     def _resolve_route_decision(self, raw_model: str) -> _RouteDecision:
+        """Route aufloesen und bei OVH entfernte Modelle auf den Nachfolger umleiten.
+
+        Bare/`ovh/`-Passthrough hat bisher jeden Namen an OVH durchgereicht —
+        ein dort entferntes Modell (Qwen3-32B, Llama-3.1-8B …) endete als 404.
+        Jetzt ersetzt der Router es durch den Nachfolger aus
+        `OVH_DEPRECATED_MODELS`; die Entscheidung traegt `deprecation`, damit
+        der Client es im Antwort-Header sieht (kein stilles Downgrade).
+        """
+        decision = self._resolve_route_decision_base(raw_model)
+        if decision.preferred_provider != "ovh":
+            return decision
+        retired = find_deprecated_model(decision.preferred_model)
+        if retired is None:
+            return decision
+        return _RouteDecision(
+            preferred_provider=decision.preferred_provider,
+            preferred_model=retired.successor,
+            route_key=decision.route_key,
+            deprecation=retired,
+        )
+
+    def resolve_target(self, raw_model: str) -> tuple[str, str, DeprecatedModel | None]:
+        """Oeffentlich: ``(provider, upstream_modell, deprecation)`` zu einem Alias/Namen."""
+        decision = self._resolve_route_decision(raw_model)
+        return decision.preferred_provider, decision.preferred_model, decision.deprecation
+
+    def _resolve_route_decision_base(self, raw_model: str) -> _RouteDecision:
         normalized_raw = (raw_model or "").strip()
         alias = normalized_raw.lower()
         alias_target = OPENAI_COMPAT_MODEL_ALIASES.get(alias)
@@ -1168,6 +1220,7 @@ class ProviderRegistry:
                     "resolved_provider": provider_name,
                     "resolved_model": resolved_model,
                     "fallback_chain": fallback_chain,
+                    **route.debug_fields(),
                     "required_capabilities": required_capabilities.as_list(),
                 }
                 log_event(
@@ -1216,6 +1269,7 @@ class ProviderRegistry:
                             "resolved_provider": provider_name,
                             "resolved_model": resolved_model,
                             "fallback_chain": fallback_chain,
+                            **route.debug_fields(),
                             "required_capabilities": required_capabilities.as_list(),
                         }
                         log_event(
@@ -1274,6 +1328,7 @@ class ProviderRegistry:
                                 "resolved_provider": provider_name,
                                 "resolved_model": resolved_model,
                                 "fallback_chain": fallback_chain,
+                                **route.debug_fields(),
                                 "required_capabilities": required_capabilities.as_list(),
                             }
                             log_event(
@@ -1624,6 +1679,7 @@ class ProviderRegistry:
                         "resolved_provider": provider_name,
                         "resolved_model": resolved_model,
                         "fallback_chain": fallback_chain,
+                        **route.debug_fields(),
                         "required_capabilities": required_capabilities.as_list(),
                     }
                     log_event(
@@ -1680,6 +1736,7 @@ class ProviderRegistry:
                         "resolved_provider": provider_name,
                         "resolved_model": resolved_model,
                         "fallback_chain": fallback_chain,
+                        **route.debug_fields(),
                     }
                     log_event(
                         logger,
@@ -1742,6 +1799,7 @@ class ProviderRegistry:
                                 "resolved_provider": provider_name,
                                 "resolved_model": resolved_model,
                                 "fallback_chain": fallback_chain,
+                                **route.debug_fields(),
                                 "required_capabilities": required_capabilities.as_list(),
                             }
                             log_event(

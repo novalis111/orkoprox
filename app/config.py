@@ -140,6 +140,14 @@ class Settings(BaseSettings):
     # Default-Modell wenn nichts spezifisch geroutet wird. Mistral-Small-3.2
     # ist Sweet-Spot: 131k ctx, Tool-Use, Visual, $0.10/$0.31 per M.
     ovh_model: str = "Mistral-Small-3.2-24B-Instruct-2506"
+    # Live catalog (GET {ovh_base_url}/models): /v1/models lists only what OVH
+    # really serves. Cached for ``ovh_catalog_ttl_seconds``; if OVH is
+    # unreachable the last good state is served with its age, never an empty
+    # list. Set OVH_CATALOG_LIVE_ENABLED=false for offline setups (the status
+    # is then reported as "unverified").
+    ovh_catalog_live_enabled: bool = True
+    ovh_catalog_ttl_seconds: int = 300
+    ovh_catalog_timeout_seconds: float = 4.0
 
     # ── Ollama (kringer, local-first tier) ──────────────────────────────────
     # Local Ollama on battlecat serving the local/classify/draft aliases. No
@@ -271,12 +279,15 @@ class Settings(BaseSettings):
     #   plan validation, tie-breaks.
     # - long_context: Qwen3.5-9B — 262k context, great for email-thread
     #   synthesis and multi-doc RAG at a price close to Mistral-Small.
-    # - reason_mid: Qwen3-32B — mid-tier reasoner for plan generation and
-    #   cross-checks without long-context needs, roughly half the compute cost
-    #   of gpt-oss-120b.
+    # - reason_mid: gpt-oss-120b — mid-tier reasoner for plan generation and
+    #   cross-checks without long-context needs. Qwen3-32B (the former target)
+    #   was removed at OVH (live check 2026-10-16); gpt-oss-120b is the tested
+    #   successor (29/29 tier benchmark, no <think> leak, cheaper than every
+    #   Qwen3.x reasoner). Requests naming Qwen3-32B directly are redirected
+    #   with a deprecation header (app/providers/ovh_catalog.py).
     model_alias_reason_lite: str = "ovh/gpt-oss-20b"
     model_alias_long_context: str = "ovh/Qwen3.5-9B"
-    model_alias_reason_mid: str = "ovh/Qwen3-32B"
+    model_alias_reason_mid: str = "ovh/gpt-oss-120b"
 
     # Reasoning-Model-Token-Floor (systemischer Fix, lunadeva-Live-Incident):
     # Reasoning-Modelle (gpt-oss-120b/-20b, o1/o3/o4, r1, GLM/Qwen preserved-

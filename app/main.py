@@ -42,6 +42,7 @@ from app.logging_utils import (
 )
 from app.metrics import MetricsStore
 from app.providers.base import ProviderError, ProviderRequestContext
+from app.providers.ovh_catalog import CatalogSnapshot, OvhLiveCatalog, find_deprecated_model
 from app.providers.ovh_pricing import OVH_MODEL_PRICING_USD
 from app.providers.router import OPENAI_COMPAT_MODEL_ALIASES, ProviderRegistry
 from app.services.content_moderation import (
@@ -91,6 +92,13 @@ _HP = settings.brand_header_prefix.rstrip("-")
 logger = configure_logging(settings.log_level, settings.log_json, settings.log_file)
 metrics_store = MetricsStore()
 provider_registry = ProviderRegistry(settings)
+ovh_catalog = OvhLiveCatalog(
+    settings.ovh_base_url,
+    settings.ovh_api_key,
+    enabled=settings.ovh_catalog_live_enabled,
+    ttl_seconds=settings.ovh_catalog_ttl_seconds,
+    timeout_seconds=settings.ovh_catalog_timeout_seconds,
+)
 
 _metering_redis = None
 if settings.redis_url:
@@ -439,138 +447,162 @@ def _add_metering_headers(
     return response
 
 
-def _build_models_payload() -> dict[str, Any]:
-    # Single source of truth (app/config.py:model_alias_map) — the advertised
-    # /v1/models list always matches what the router can resolve, so clients can
-    # discover every built-in alias (vision_x, embed, voice, report_premium, …).
+_REASONING_LEVELS: list[dict[str, str]] = [
+    {"effort": "low", "description": "Fast responses with lighter reasoning"},
+    {
+        "effort": "medium",
+        "description": "Balances speed and reasoning depth for everyday tasks",
+    },
+    {
+        "effort": "high",
+        "description": "Greater reasoning depth for complex problems",
+    },
+]
+
+
+def _model_entry(
+    model_id: str,
+    *,
+    root: str,
+    description: str,
+    parent: str | None = None,
+    display_name: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": model_id,
+        "object": "model",
+        "created": 0,
+        "owned_by": "orkoprox",
+        "permission": [],
+        "root": root,
+        "parent": parent,
+        "display_name": display_name or model_id,
+        "description": description,
+        "default_reasoning_level": "medium",
+        "supported_reasoning_levels": _REASONING_LEVELS,
+        "supports_parallel_tool_calls": True,
+        "supports_reasoning_summaries": True,
+        "default_reasoning_summary": "none",
+        "support_verbosity": True,
+        "default_verbosity": "low",
+        "context_window": settings.advertised_context_window,
+        "visibility": "list",
+        "supported_in_api": True,
+    }
+
+
+def _build_models_payload(snapshot: CatalogSnapshot | None = None) -> dict[str, Any]:
+    """Modellliste: Aliase, aufgeloeste Ziele und OVH-Rohmodelle.
+
+    Single source of truth fuer Aliase ist ``settings.model_alias_map`` — die
+    Liste stimmt immer mit dem ueberein, was der Router aufloesen kann.
+
+    ``snapshot`` ist der OVH-Live-Katalog (``OvhLiveCatalog``). Ist er verifiziert
+    (``live``/``stale``), erscheint ein OVH-Modell nur, wenn OVH es wirklich
+    liefert; Aliase, deren Ziel dort fehlt, stehen nicht in ``data`` sondern
+    unter ``orkoprox_catalog.unavailable_aliases``. Ohne verifizierten Stand
+    (``None``/``unverified``) bleibt die statische Liste, der Status sagt das
+    offen (``orkoprox_catalog.status = "unverified"``) — nie leer als „alles ok".
+    """
     alias_targets = settings.model_alias_map
-    reasoning_levels = [
-        {"effort": "low", "description": "Fast responses with lighter reasoning"},
-        {
-            "effort": "medium",
-            "description": "Balances speed and reasoning depth for everyday tasks",
-        },
-        {
-            "effort": "high",
-            "description": "Greater reasoning depth for complex problems",
-        },
-    ]
-    data = [
-        {
-            "id": alias,
-            "object": "model",
-            "created": 0,
-            "owned_by": "orkoprox",
-            "permission": [],
-            "root": target,
-            "parent": None,
-            "display_name": alias,
-            "description": f"orkoprox tier alias for {target}",
-            "default_reasoning_level": "medium",
-            "supported_reasoning_levels": reasoning_levels,
-            "supports_parallel_tool_calls": True,
-            "supports_reasoning_summaries": True,
-            "default_reasoning_summary": "none",
-            "support_verbosity": True,
-            "default_verbosity": "low",
-            "context_window": settings.advertised_context_window,
-            "visibility": "list",
-            "supported_in_api": True,
-        }
-        for alias, target in alias_targets.items()
-        if target.strip()
-    ]
-    seen = {entry["id"] for entry in data}
+    live = snapshot is not None and snapshot.verified
+
+    def available(target: str) -> bool:
+        """False nur, wenn OVH verifiziert bekannt ist und das Ziel dort fehlt."""
+        if not live or snapshot is None:
+            return True
+        provider, upstream, _ = provider_registry.resolve_target(target)
+        return provider != "ovh" or snapshot.has(upstream)
+
+    data: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    unavailable: dict[str, str] = {}
+    redirected: dict[str, dict[str, str]] = {}
+
+    for alias, target in alias_targets.items():
+        if not target.strip():
+            continue
+        if not available(target):
+            unavailable[alias] = target
+            continue
+        _, _, retired = provider_registry.resolve_target(target)
+        if retired is not None:
+            redirected[alias] = {"target": target, "successor": retired.successor}
+        data.append(
+            _model_entry(
+                alias, root=target, description=f"orkoprox tier alias for {target}"
+            )
+        )
+        seen.add(alias)
+
     for target in alias_targets.values():
         normalized = target.strip()
-        if not normalized or normalized in seen:
+        if not normalized or normalized in seen or not available(normalized):
             continue
         data.append(
-            {
-                "id": normalized,
-                "object": "model",
-                "created": 0,
-                "owned_by": "orkoprox",
-                "permission": [],
-                "root": normalized,
-                "parent": None,
-                "display_name": normalized,
-                "description": "orkoprox resolved upstream model",
-                "default_reasoning_level": "medium",
-                "supported_reasoning_levels": reasoning_levels,
-                "supports_parallel_tool_calls": True,
-                "supports_reasoning_summaries": True,
-                "default_reasoning_summary": "none",
-                "support_verbosity": True,
-                "default_verbosity": "low",
-                "context_window": settings.advertised_context_window,
-                "visibility": "list",
-                "supported_in_api": True,
-            }
+            _model_entry(
+                normalized, root=normalized, description="orkoprox resolved upstream model"
+            )
         )
         seen.add(normalized)
+
     for alias_id, alias_route in OPENAI_COMPAT_MODEL_ALIASES.items():
         if alias_id in seen:
             continue
         target = alias_targets.get(alias_route, alias_route)
+        if not available(target):
+            unavailable[alias_id] = target
+            continue
         data.append(
-            {
-                "id": alias_id,
-                "object": "model",
-                "created": 0,
-                "owned_by": "orkoprox",
-                "permission": [],
-                "root": target,
-                "parent": alias_route,
-                "display_name": alias_id,
-                "description": f"orkoprox OpenAI-compatible alias for {alias_route}",
-                "default_reasoning_level": "medium",
-                "supported_reasoning_levels": reasoning_levels,
-                "supports_parallel_tool_calls": True,
-                "supports_reasoning_summaries": True,
-                "default_reasoning_summary": "none",
-                "support_verbosity": True,
-                "default_verbosity": "low",
-                "context_window": settings.advertised_context_window,
-                "visibility": "list",
-                "supported_in_api": True,
-            }
+            _model_entry(
+                alias_id,
+                root=target,
+                parent=alias_route,
+                description=f"orkoprox OpenAI-compatible alias for {alias_route}",
+            )
         )
         seen.add(alias_id)
-    # Bare passthrough (router.py _resolve_route_decision) laesst inzwischen jedes
-    # bekannte OVH-Rohmodell durch, auch ohne kuratierten Alias. Damit Clients diese
-    # Rohmodelle ueberhaupt entdecken koennen, listen wir sie zusaetzlich unter einem
-    # "ovh/"-Praefix — rein statisch aus OVH_MODEL_PRICING_USD, kein Live-Fetch/TTL-Cache
-    # (Overkill fuer diese Welle).
-    for raw_model in OVH_MODEL_PRICING_USD:
+
+    # Bare passthrough (router.py _resolve_route_decision) laesst jedes OVH-Modell
+    # durch, auch ohne kuratierten Alias. Damit Clients diese Rohmodelle entdecken,
+    # stehen sie zusaetzlich unter "ovh/<modell>": mit verifiziertem Live-Katalog
+    # exakt die Modelle, die OVH jetzt liefert (auch Neuzugaenge); sonst die
+    # statische Preisliste (ohne bekannte Abgaenge).
+    if live and snapshot is not None:
+        raw_models: list[str] = sorted(snapshot.model_ids)
+    else:
+        raw_models = [m for m in OVH_MODEL_PRICING_USD if find_deprecated_model(m) is None]
+    for raw_model in raw_models:
         passthrough_id = f"ovh/{raw_model}"
         if passthrough_id in seen:
             continue
         data.append(
-            {
-                "id": passthrough_id,
-                "object": "model",
-                "created": 0,
-                "owned_by": "orkoprox",
-                "permission": [],
-                "root": raw_model,
-                "parent": None,
-                "display_name": raw_model,
-                "description": "OVH raw passthrough model (unlisted/unmanaged alias)",
-                "default_reasoning_level": "medium",
-                "supported_reasoning_levels": reasoning_levels,
-                "supports_parallel_tool_calls": True,
-                "supports_reasoning_summaries": True,
-                "default_reasoning_summary": "none",
-                "support_verbosity": True,
-                "default_verbosity": "low",
-                "context_window": settings.advertised_context_window,
-                "visibility": "list",
-                "supported_in_api": True,
-            }
+            _model_entry(
+                passthrough_id,
+                root=raw_model,
+                display_name=raw_model,
+                description="OVH raw passthrough model (unlisted/unmanaged alias)",
+            )
         )
         seen.add(passthrough_id)
-    return {"object": "list", "data": data}
+
+    catalog = (snapshot or CatalogSnapshot("unverified", frozenset(), None, None, "nicht abgefragt")).as_dict()
+    catalog["unavailable_aliases"] = unavailable
+    catalog["redirected_aliases"] = redirected
+    return {"object": "list", "data": data, "orkoprox_catalog": catalog}
+
+
+def _apply_deprecation_header(response: Any, route_debug: Any) -> None:
+    """Setzt `X-Orkoprox-Model-Deprecated`, wenn der Router ein bei OVH entferntes
+    Modell auf seinen Nachfolger umgeleitet hat (statt 404 oder stillem Tausch)."""
+    if not isinstance(route_debug, dict):
+        return
+    info = route_debug.get("deprecated_model")
+    if not isinstance(info, dict):
+        return
+    response.headers[f"{_HP}-Model-Deprecated"] = (
+        f"{info.get('requested')}; successor={info.get('successor')}; since={info.get('since')}"
+    )
 
 
 def _extract_forward_headers(request: Request) -> dict[str, str]:
@@ -911,7 +943,12 @@ async def models(
     authorization: str | None = Header(default=None),
 ) -> JSONResponse:
     _enforce_internal_auth(x_api_key, authorization)
-    return JSONResponse(_build_models_payload())
+    snapshot = await ovh_catalog.snapshot()
+    resp = JSONResponse(_build_models_payload(snapshot))
+    resp.headers[f"{_HP}-Catalog-Status"] = snapshot.status
+    if snapshot.age_seconds is not None:
+        resp.headers[f"{_HP}-Catalog-Age-Seconds"] = str(int(snapshot.age_seconds))
+    return resp
 
 
 @app.post("/v1/embeddings")
@@ -1580,7 +1617,9 @@ async def chat_completions(
                 stream=True,
                 route_debug=route_debug,
             )
-            return StreamingResponse(stream_iter(), media_type="text/event-stream")
+            stream_resp = StreamingResponse(stream_iter(), media_type="text/event-stream")
+            _apply_deprecation_header(stream_resp, route_debug)
+            return stream_resp
 
         # W1 — Pre-Guard parallel zum Provider-Connect.
         # Provider-Task starten BEVOR Pre-Decision-Wait, damit beide parallel laufen.
@@ -1736,6 +1775,7 @@ async def chat_completions(
                         pass
 
         resp = JSONResponse(_sanitize_tool_calls(data))
+        _apply_deprecation_header(resp, route_debug)
         # F6: emit all hook tags as response headers.
         for _tag_key, _tag_val in {**_hook_pre_tags, **_hook_post_tags}.items():
             resp.headers[f"{_HP}-Hook-{_tag_key}"] = _tag_val

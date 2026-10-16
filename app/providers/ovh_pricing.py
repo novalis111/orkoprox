@@ -1,4 +1,4 @@
-# AUDITED-2026-09-22 (orkoprox-cost-usd-dritter-zustand): Tiefen-Audit, Datei vollstaendig gelesen.
+# AUDITED-2026-10-16 (orkoprox-modellkatalog-drift-wache-1016): Tiefen-Audit, Datei vollstaendig gelesen.
 """OVH AI Endpoints — statische Pricing-Map + Cost-Berechnung.
 
 Daten gepullt 2026-05-04 von `GET /v1/models` (anonymous lesbar) plus
@@ -29,6 +29,10 @@ Pricing-Schema:
 Provenance:
 - 2026-05-04 OVH switch, schema extended with image + request axes
 - 2026-05-05 audio_seconds axis + real Whisper prices from OVH invoice
+- 2026-10-16 Katalog an die OVH-Live-Liste angeglichen: Qwen3-32B, Llama-3.1-8B,
+  Mistral-7B-v0.3 und Qwen3-Coder-30B sind bei OVH entfernt (Nachfolger in
+  app/providers/ovh_catalog.py). Abgleich ab jetzt automatisch durch
+  scripts/ovh_modell_drift.py (Preise und Namen gegen GET /v1/models).
 """
 
 from __future__ import annotations
@@ -37,18 +41,16 @@ import logging
 from threading import Lock
 from typing import Final
 
+from app.providers.ovh_catalog import find_deprecated_model
+
 logger = logging.getLogger(__name__)
 _unpriced_warning_lock = Lock()
 _warned_unpriced_models: set[str] = set()
 
 # Preise: USD pro einzelnem Token (oder pro Image bei `image`-Cost-Modellen).
 # Entspricht $/1e6 fuer "pro 1M tokens".
-# Beispiel: Mistral-7B prompt=0.00000011 USD/token = $0.11/M Tokens.
+# Beispiel: Mistral-Nemo prompt=0.00000014 USD/token = $0.14/M Tokens.
 OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
-    "Mistral-7B-Instruct-v0.3": {
-        "prompt": 0.00000011, "completion": 0.00000011,
-        "image": 0.0, "request": 0.0,
-    },
     "Mistral-Nemo-Instruct-2407": {
         "prompt": 0.00000014, "completion": 0.00000014,
         "image": 0.0, "request": 0.0,
@@ -57,16 +59,8 @@ OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
         "prompt": 0.0000001, "completion": 0.00000031,
         "image": 0.0, "request": 0.0,
     },
-    "Llama-3.1-8B-Instruct": {
-        "prompt": 0.00000011, "completion": 0.00000011,
-        "image": 0.0, "request": 0.0,
-    },
     "Meta-Llama-3_3-70B-Instruct": {
         "prompt": 0.00000074, "completion": 0.00000074,
-        "image": 0.0, "request": 0.0,
-    },
-    "Qwen3-32B": {
-        "prompt": 0.00000009, "completion": 0.00000025,
         "image": 0.0, "request": 0.0,
     },
     "Qwen3.5-9B": {
@@ -94,10 +88,6 @@ OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
     #   Der Preis gilt unabhaengig davon, ob wir das Modell je als Alias fuehren.
     "Qwen3.8-27B": {
         "prompt": 0.00000047, "completion": 0.00000319,
-        "image": 0.0, "request": 0.0,
-    },
-    "Qwen3-Coder-30B-A3B-Instruct": {
-        "prompt": 0.00000007, "completion": 0.00000026,
         "image": 0.0, "request": 0.0,
     },
     "Qwen2.5-VL-72B-Instruct": {
@@ -184,8 +174,8 @@ OVH_PRICING_MODEL_ALIASES: Final[dict[str, str]] = {
     "xhigh": "Meta-Llama-3_3-70B-Instruct",
     "high": "Mistral-Small-3.2-24B-Instruct-2506",
     "medium": "Mistral-Small-3.2-24B-Instruct-2506",
-    "low": "Mistral-7B-Instruct-v0.3",
-    "classify": "Mistral-7B-Instruct-v0.3",
+    "low": "Mistral-Nemo-Instruct-2407",
+    "classify": "Mistral-Nemo-Instruct-2407",
     "extract": "Mistral-Small-3.2-24B-Instruct-2506",
     "compose": "Mistral-Small-3.2-24B-Instruct-2506",
     "chat": "Mistral-Small-3.2-24B-Instruct-2506",
@@ -199,7 +189,7 @@ OVH_PRICING_MODEL_ALIASES: Final[dict[str, str]] = {
     "voice_hq": "whisper-large-v3",
     "reason_lite": "gpt-oss-20b",
     "long_context": "Qwen3.5-9B",
-    "reason_mid": "Qwen3-32B",
+    "reason_mid": "gpt-oss-120b",
 }
 
 
@@ -210,7 +200,11 @@ def resolve_pricing_model(model: str) -> str:
         maybe_prefix, maybe_model = normalized.split("/", 1)
         if maybe_prefix.lower() == "ovh":
             normalized = maybe_model
-    return OVH_PRICING_MODEL_ALIASES.get(normalized.lower(), normalized)
+    resolved = OVH_PRICING_MODEL_ALIASES.get(normalized.lower(), normalized)
+    # Bei OVH entfernte Modelle werden vom Router auf ihren Nachfolger umgeleitet;
+    # abgerechnet wird dann der Nachfolger (nicht "unbekannt" -> None).
+    retired = find_deprecated_model(resolved)
+    return retired.successor if retired is not None else resolved
 
 
 def _warn_unpriced_model_once(model: str) -> None:
@@ -336,17 +330,13 @@ def is_priced(model: str) -> bool:
 _ANCHOR_USD_PER_TOKEN: Final[float] = 0.00000031  # Mistral-Small Completion = 0.31 USD/M
 
 MODEL_TOKEN_WEIGHT: Final[dict[str, float]] = {
-    "Mistral-7B-Instruct-v0.3": 0.4,
     "Mistral-Nemo-Instruct-2407": 0.5,
     "Mistral-Small-3.2-24B-Instruct-2506": 1.0,  # Anker
-    "Llama-3.1-8B-Instruct": 0.4,
     "Meta-Llama-3_3-70B-Instruct": 2.4,
-    "Qwen3-32B": 0.85,
     "Qwen3.5-9B": 0.6,
     "Qwen3.5-397B-A17B": 13.71,  # 2026-07-19: max(0.71,4.25)/M / 0.31 Anker
     "Qwen3.6-27B": 10.29,  # 2026-07-19: max(0.47,3.19)/M / 0.31 Anker
     "Qwen3.8-27B": 10.29,  # 2026-09-18: preisgleich zu 3.6 -> gleiches Gewicht
-    "Qwen3-Coder-30B-A3B-Instruct": 0.85,
     "Qwen2.5-VL-72B-Instruct": 3.3,
     "gpt-oss-20b": 0.6,
     "gpt-oss-120b": 1.5,

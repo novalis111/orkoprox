@@ -244,7 +244,7 @@ async def test_llm_qwen3_flags_and_small_max_tokens() -> None:
 
     payload = fake.chat_payloads[0]
     assert payload["model"] == "Qwen3-32B"
-    assert payload["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "chat_template_kwargs" not in payload  # OVH: 400 bei jedem Chat-Modell
     assert payload["messages"][1]["content"].endswith(" /no_think")
     assert payload["temperature"] == 0
     assert payload["max_tokens"] == 8 * 3 + 32  # NICHT durch den Reasoning-Floor angehoben

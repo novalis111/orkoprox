@@ -937,8 +937,9 @@ class LlmStrategy(RerankStrategy):
             "stop": ["\n\n\n"],
         }
         if "qwen3" in lowered:
+            # Nur der Prompt-Schalter: OVH lehnt `chat_template_kwargs` mit 400 ab
+            # (live 2026-10-16, alle Chat-Modelle) — der Provider entfernt es ohnehin.
             user += " /no_think"
-            payload["chat_template_kwargs"] = {"enable_thinking": False}
         if "gpt-oss" in lowered:
             payload["reasoning_effort"] = "low"
             max_tokens = 1500
