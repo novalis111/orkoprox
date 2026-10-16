@@ -15,9 +15,9 @@ aber die echte Rechnung listet eine separate Achse
 sind also NICHT aus der Models-API ableitbar — wir tracken sie hier
 manuell und korrigieren nach jeder OVH-Rechnung.
 
-Refresh-Skript: `scripts/ovh_pricing_sync.py` zieht Token-Preise aus
-`/v1/models`. Audio-Preise muessen separat aus der monatlichen OVH-
-Rechnung in `OVH_AUDIO_PRICING_USD` nachgepflegt werden.
+Abgleich: `scripts/ovh_modell_drift.py` prueft Namen und Token-Preise gegen
+`/v1/models` (`--fix-vorschlag` gibt den Diff). Audio-Preise muessen separat
+aus der monatlichen OVH-Rechnung in `OVH_AUDIO_PRICING_USD` nachgepflegt werden.
 
 Pricing-Schema:
 - prompt:              USD/Token (Input)
