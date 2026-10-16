@@ -26,8 +26,8 @@ from app.providers.capability_matrix import (
     resolve_provider_capability_profile,
 )
 from app.providers.ollama import OllamaProvider
-from app.providers.ovh_catalog import DeprecatedModel, find_deprecated_model
 from app.providers.openai_compatible import OpenAICompatibleProvider
+from app.providers.ovh_catalog import DeprecatedModel, find_deprecated_model
 from app.providers.reranker import RerankEngine, RerankerProvider
 from app.providers.stub import StubProvider
 
