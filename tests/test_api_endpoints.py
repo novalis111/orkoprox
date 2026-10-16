@@ -201,7 +201,13 @@ def test_models_advertises_ovh_raw_passthrough_models():
 
     # Mindestens ein Rohmodell, das noch KEIN Alias-Target ist, muss als
     # eigener ovh/-Eintrag auftauchen (das ist der eigentliche Luecken-Fix).
-    unaliased = [name for name in OVH_MODEL_PRICING_USD if name not in alias_targets]
+    # Alias-Ziele tragen den Provider-Praefix ("ovh/<modell>"): genau dieser
+    # Eintrag existiert dann schon als aufgeloestes Ziel, nicht als Passthrough.
+    unaliased = [
+        name
+        for name in OVH_MODEL_PRICING_USD
+        if name not in alias_targets and f"ovh/{name}" not in alias_targets
+    ]
     assert unaliased, "Testannahme verletzt: es gibt kein unaliasiertes OVH-Rohmodell mehr"
     sample = unaliased[0]
     entry = next(e for e in payload["data"] if e["id"] == f"ovh/{sample}")
