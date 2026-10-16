@@ -33,7 +33,7 @@ services:
   # /v1/rerank laeuft per Default ueber OVH-Embeddings (RERANK_CHAIN=
   # embedding_hq,embedding,cross_encoder; cross_encoder wird bei
   # RERANKER_ENABLED=false uebersprungen), siehe docs/rerank.md.
-  # Gemessen 16.10.: live 0,45-0,9 s je Dokument, 19/32 Aufrufe 504 (5-30 Dok),
+  # Gemessen 16.10.: live 0,45-0,9 s je Dokument, 15/32 Aufrufe 504 (5-30 Dok; mit 4-s-Client 27/32 Ausfall),
   # lokal Warm-up ~16 GiB RSS bei TEI-Defaults. Wer ihn doch braucht:
   #   docker compose --profile reranker-sidecar up -d  +  RERANKER_ENABLED=true
   # ONNX-Backend, weil der oekotopia-Host kein AVX-512 hat (Candle segfaultet).
