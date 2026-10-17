@@ -81,8 +81,10 @@ def verify_extraction(hook_text: str) -> tuple[int, list[str], str]:
         return (
             1,
             fehlend,
-            f"BLINDFLECK: {len(fehlend)} Gate-Zeile(n) in unerkannter Form "
-            "(erwartet: [ENV=x] bash scripts/gates/check_<name>.sh)",
+            (
+                f"BLINDFLECK: {len(fehlend)} Gate-Zeile(n) in unerkannter Form "
+                "(erwartet: [ENV=x] bash scripts/gates/check_<name>.sh)"
+            ),
         )
     return 0, [], f"OK: {len(extrahiert)} Gate-Kommando(s), Zaehlung und Extraktion decken sich"
 
