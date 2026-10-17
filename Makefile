@@ -1,4 +1,4 @@
-.PHONY: dev lint format test docker-build docker-run ci
+.PHONY: dev lint format test docker-build docker-run ci hooks gates
 
 UVICORN := uvicorn
 PYTEST := pytest
@@ -31,3 +31,10 @@ docker-run:
 ci:
 	$(MAKE) lint
 	$(MAKE) test
+
+hooks:
+	git config core.hooksPath .githooks
+	@echo "Pre-Push-Hook aktiv (.githooks/pre-push). Notbremse: git push --no-verify"
+
+gates:
+	bash .githooks/pre-push

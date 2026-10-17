@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Gate catalog (pre-push)** — `.githooks/pre-push` is the single gate list
+  (`scripts/gates/check_ruff.sh`, `check_pyright.sh`, `check_pytest.sh`, exit 0/1/3,
+  rc 3 = cannot check, never green); `make hooks` activates it, `make gates` runs it.
+  `scripts/lib/gate_extract.py` reads the hook with a set cross-check (strict extraction vs.
+  loose count of `scripts/gates/check_` lines) so wave-branch gate runs cannot silently miss a gate.
 - **Honest model catalog** — `GET /v1/models` is checked against the provider's
   live model list (TTL cache, `OVH_CATALOG_*`); the response reports
   `orkoprox_catalog` (status `live`/`stale`/`unverified`, age, unavailable

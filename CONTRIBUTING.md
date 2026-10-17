@@ -83,6 +83,25 @@ Code style rules:
 
 ---
 
+## Gate Catalog (Pre-Push)
+
+`.githooks/pre-push` is the single list of gates and mirrors CI (`ruff`, `pyright`, `pytest`).
+
+```bash
+make hooks   # activate: git config core.hooksPath .githooks
+make gates   # run all gates locally, without pushing
+git push --no-verify   # emergency exit only
+```
+
+To add a gate: create `scripts/gates/check_<name>.sh` (executable, `set -euo pipefail`) and add one
+line `bash scripts/gates/check_<name>.sh` to the hook — nothing else. No shell functions and no
+`|| true` on gate lines; `scripts/lib/gate_extract.py` reads exactly this form and
+`tests/test_gate_extract.py` fails on gate lines it cannot recognise.
+
+Exit codes of every gate: `0` green, `1` red (violation), `3` cannot check (tool missing) — `3` is never green.
+
+---
+
 ## Docker Build
 
 ```bash

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# orkoprox Pre-Push-Hook — SSOT des Gate-Katalogs, Spiegel der CI (.github/workflows/ci.yml).
+# Aktivieren mit `make hooks`; Notbremse `git push --no-verify`. Gate-Zeilen haben die Form
+# `bash scripts/gates/check_<name>.sh`; scripts/lib/gate_extract.py liest sie, orko_branch_gates.py
+# faehrt dieselben Zeilen auf Wellen-Branches. Neues Gate = neue Zeile + Skript, sonst nichts.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+bash scripts/gates/check_ruff.sh
+bash scripts/gates/check_pyright.sh
+bash scripts/gates/check_pytest.sh
