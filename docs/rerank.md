@@ -1,3 +1,4 @@
+<!-- AUDITED-2026-10-17 (orkoprox-befund-buendel-1016-3): Tiefen-Audit, Datei vollstaendig gelesen. -->
 # Reranking (`POST /v1/rerank`)
 
 orkoprox reranks with a **strategy chain under a latency budget**, not with a
@@ -65,6 +66,18 @@ in the golden run without hedging).
 | Golden set (47 queries, pool ≤ 30) | — | 0/47 failed cold and warm; p95 0.58 s cold / 0.41 s warm |
 | nDCG@5 / MRR@10 (45 graded queries) | fusion order without rerank: 0.915 / 0.924 | 0.978 / 0.989 |
 | Cost per 1000 rerank requests | 0 € marginal (self-hosted, ~16 GiB RSS at warm-up) | ≈ €0.004 cold, ≈ €0.0003–0.0006 warm |
+
+### Live (llm.true-code.de), measured 2026-10-17 after the rollout
+
+Same request (30 documents × ~480 tokens, client timeout 4 s), run on the
+production host:
+
+| | Before rollout (CPU TEI sidecar) | After rollout (default chain, `RERANKER_ENABLED=false`) |
+|---|---|---|
+| Local, 6–8 repetitions | 6/6 client timeouts (4 s) | 8/8 HTTP 200, first 0.48 s, then ≤ 8 ms (score cache) |
+| Public domain, 10 different queries | — | 10/10 HTTP 200, `embedding_hq`, first 0.36 s, then 0.04–0.05 s |
+
+Roll-out and rollback steps: `deploy/oekotopia/LIVE_DEPLOY.md`.
 
 ## Latency budget
 

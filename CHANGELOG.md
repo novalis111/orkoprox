@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plus a daily systemd user timer in `deploy/systemd/`.
 
 ### Fixed
+- **Rerank strategy chain rolled out on llm.true-code.de** — production was still
+  on the CPU TEI sidecar (30 documents: 6/6 client timeouts at 4 s). Now
+  `embedding_hq`/`embedding` with `RERANKER_ENABLED=false`: 18/18 requests HTTP
+  200, 0.04–0.5 s. `deploy/oekotopia/LIVE_DEPLOY.md` documents the real live
+  layout (`docker-compose.yml`, port 8091) and rollback.
 - **Hanging local Ollama no longer blocks `classify`/`draft`/`local`** — with a
   fallback provider behind it, Ollama gets a short time budget
   (`OLLAMA_FALLBACK_TIMEOUT_SECONDS`, default 20 s, no timeout retries, first-chunk

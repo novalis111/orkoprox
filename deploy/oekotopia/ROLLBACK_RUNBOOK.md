@@ -1,5 +1,10 @@
 # W4 Cutover — Rollback-Runbook (llm.true-code.de)
 
+> **HISTORISCH (Juni 2026).** Der Live-Container wird heute von
+> `/srv/stacks/orkoprox/src/docker-compose.yml` verwaltet (Port 8091, Traefik-Labels dort),
+> nicht mehr von `docker-compose.oekotopia.yml` + `cutover.yml`. Aktueller Deploy- und
+> Rollback-Weg: [LIVE_DEPLOY.md](LIVE_DEPLOY.md).
+
 **Zweck:** `llm.true-code.de` in <1 min zurück auf tc-llm-proxy hängen, falls orkoprox nach dem
 Cutover Probleme zeigt. tc-llm-proxy-Container bleibt beim Cutover LAUFEN (nur Label entfernt) =
 Hot-Standby.
