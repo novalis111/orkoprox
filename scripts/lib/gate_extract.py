@@ -1,3 +1,4 @@
+# AUDITED-2026-10-17 (orkoprox-befund-buendel-1016-2): Tiefen-Audit, Datei vollstaendig gelesen.
 """Gate-Extraktor fuer den Pre-Push-Hook (`.githooks/pre-push`).
 
 Warum es das gibt: Der Hook ist die einzige Gate-Liste (SSOT). Das orko-Werkzeug
