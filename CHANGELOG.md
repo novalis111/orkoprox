@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Hedging against upstream hangs** — OVH answers in ~0.4 s (p50) but ~4 % of
+  requests hang 16-68 s (max 267 s). A hanging chat request now gets a twin after
+  `PROVIDER_HEDGE_AFTER_SECONDS` (non-stream: scaled by `max_tokens`, so healthy long
+  answers and reasoning budgets never get one) or, for streams, when the first chunk
+  is missing after `PROVIDER_STREAM_HEDGE_AFTER_SECONDS`; the first answer wins, the
+  other is cancelled (log event `provider_hedged`). A timeout that used up the whole
+  provider budget is no longer retried (was 3 x 120 s). Local Ollama is excluded.
 - **Gate catalog (pre-push)** — `.githooks/pre-push` is the single gate list
   (`scripts/gates/check_ruff.sh`, `check_pyright.sh`, `check_pytest.sh`, exit 0/1/3,
   rc 3 = cannot check, never green); `make hooks` activates it, `make gates` runs it.
