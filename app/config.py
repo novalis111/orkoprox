@@ -113,6 +113,21 @@ class Settings(BaseSettings):
 
     request_timeout_seconds: int = 120
     provider_max_retries: int = 2
+    # Hedging gegen den Upstream-Latenz-Tail (Befund orkoprox-ovh-haenger-timeout-
+    # retry-1107): OVH antwortet p50 ~0,4 s, haengt aber bei ~4 % der Anfragen
+    # 16-68 s (max 267 s). Statt bis zum Timeout zu warten, geht derselbe
+    # Request nach so vielen Sekunden ein zweites Mal raus (erste Antwort
+    # gewinnt, der Rest wird abgebrochen). 0 = aus. Nicht-Stream-Chat:
+    # Wartezeit = max(provider_hedge_after_seconds, max_tokens / provider_hedge_
+    # min_tokens_per_second), damit eine lange, aber gesunde Antwort keinen
+    # Zwilling bekommt; ohne max_tokens zaehlt provider_hedge_default_output_tokens.
+    provider_hedge_after_seconds: float = 15.0
+    provider_hedge_min_tokens_per_second: float = 40.0
+    provider_hedge_default_output_tokens: int = 1024
+    # Streams: Wartezeit auf den ERSTEN Chunk, danach zweiter Stream. Gesunde
+    # Streams liefern den ersten Chunk in Sekundenbruchteilen; ein Stream laeuft
+    # nach dem ersten Chunk unbegrenzt weiter. 0 = aus.
+    provider_stream_hedge_after_seconds: float = 8.0
     provider_retry_backoff_seconds: float = 0.5
     # Cap fuer exponentielles Backoff. Ohne cap waechst sleep auf
     # base * 2**attempt (bei attempts=5 + base=1s → 32s) und kann

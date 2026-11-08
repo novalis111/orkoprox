@@ -25,6 +25,7 @@ from app.providers.capability_matrix import (
     model_supports_vision,
     resolve_provider_capability_profile,
 )
+from app.providers.hedging import hedge_delay_seconds, hedged
 from app.providers.ollama import OllamaProvider
 from app.providers.openai_compatible import OpenAICompatibleProvider
 from app.providers.ovh_catalog import DeprecatedModel, find_deprecated_model
@@ -1057,6 +1058,95 @@ class ProviderRegistry:
                 retryable=True,
             ) from exc
 
+    def _hedge_delay_for(
+        self,
+        provider: BaseProvider,
+        fn_name: str,
+        args: tuple[Any, ...],
+        retry_timeouts: bool,
+    ) -> float:
+        """Hedging-Wartezeit (s) fuer einen Nicht-Stream-Chat-Aufruf; 0 = kein Hedging.
+
+        ``retry_timeouts=False`` heisst: der Router hat dem Aufruf ein hartes
+        Zeitbudget gesetzt (Ollama-Fallback) — dann gilt das Budget, nicht das Hedging.
+        """
+        if fn_name != "chat_completions" or not retry_timeouts:
+            return 0.0
+        if not getattr(provider, "hedgeable", False):
+            return 0.0
+        payload = args[0] if args and isinstance(args[0], dict) else {}
+        return hedge_delay_seconds(
+            payload,
+            floor_s=float(self.settings.provider_hedge_after_seconds),
+            min_tokens_per_second=float(self.settings.provider_hedge_min_tokens_per_second),
+            default_output_tokens=int(self.settings.provider_hedge_default_output_tokens),
+        )
+
+    def _timeout_exhausted_budget(
+        self, provider: BaseProvider, exc: ProviderError, elapsed_s: float
+    ) -> bool:
+        """Hat dieser Versuch sein GANZES Zeitbudget (Provider-Timeout) verbraucht?
+
+        Ein Timeout, der das volle Budget (Default 120 s) gekostet hat, wird nicht
+        wiederholt: der Client ist laengst in seinem eigenen Timeout, und ein
+        zweiter 120-s-Versuch haelt nur den Worker (und das Upstream-Kontingent)
+        weitere zwei Minuten belegt. Schnelle Fehler (Connect refused, 5xx) und
+        kurze Zeitbudgets (Ollama-Fallback) bleiben wie gehabt retrybar; den
+        Latenz-Tail faengt das Hedging VOR dem Timeout ab.
+        """
+        if exc.code != "upstream_timeout":
+            return False
+        budget = float(
+            getattr(provider, "timeout_s", None) or self.settings.request_timeout_seconds
+        )
+        return budget > 0 and elapsed_s >= budget * 0.9
+
+    async def _open_stream(
+        self,
+        provider: BaseProvider,
+        payload: dict[str, Any],
+        call_ctx: ProviderRequestContext,
+        candidate: str,
+    ) -> tuple[AsyncIterator[bytes], bytes]:
+        """Stream oeffnen und ersten Chunk holen; haengt er, geht ein zweiter Stream raus.
+
+        Hedging nur fuer ``hedgeable`` Provider ohne eigenes Zeitbudget
+        (``call_ctx.timeout_s`` gesetzt = Ollama-Pfad mit hartem Limit). Der
+        erste Stream, der einen Chunk liefert, gewinnt; der andere wird
+        geschlossen.
+        """
+        hedge_s = float(self.settings.provider_stream_hedge_after_seconds)
+        if hedge_s <= 0 or call_ctx.timeout_s or not getattr(provider, "hedgeable", False):
+            stream = provider.chat_completions_stream(payload, call_ctx)
+            return stream, await self._first_chunk(stream, call_ctx, candidate)
+
+        async def attempt() -> tuple[AsyncIterator[bytes], bytes]:
+            stream = provider.chat_completions_stream(payload, call_ctx)
+            try:
+                return stream, await self._first_chunk(stream, call_ctx, candidate)
+            except BaseException:
+                aclose = getattr(stream, "aclose", None)
+                if aclose is not None:
+                    await aclose()
+                raise
+
+        async def discard(opened: tuple[AsyncIterator[bytes], bytes]) -> None:
+            aclose = getattr(opened[0], "aclose", None)
+            if aclose is not None:
+                await aclose()
+
+        def on_hedge() -> None:
+            log_event(
+                logger,
+                "provider_hedged",
+                request_id=call_ctx.request_id,
+                stream=True,
+                provider=candidate,
+                hedge_after_s=hedge_s,
+            )
+
+        return await hedged(attempt, hedge_s, on_hedge=on_hedge, discard=discard)
+
     async def _run_with_retry(
         self,
         provider: BaseProvider,
@@ -1067,16 +1157,36 @@ class ProviderRegistry:
     ):
         attempts = self.settings.provider_max_retries + 1
         last_exc: Exception | None = None
+        hedge_s = self._hedge_delay_for(provider, fn_name, args, retry_timeouts)
+
+        def on_hedge() -> None:
+            ctx_arg = args[1] if len(args) > 1 else None
+            log_event(
+                logger,
+                "provider_hedged",
+                request_id=getattr(ctx_arg, "request_id", None),
+                stream=False,
+                provider=getattr(provider, "name", "?"),
+                model=args[0].get("model") if args and isinstance(args[0], dict) else None,
+                hedge_after_s=hedge_s,
+            )
 
         for attempt in range(attempts):
+            attempt_started = time.monotonic()
             try:
                 fn = getattr(provider, fn_name)
+                if hedge_s > 0:
+                    return await hedged(lambda: fn(*args, **kwargs), hedge_s, on_hedge=on_hedge)
                 return await fn(*args, **kwargs)
             except ProviderError as exc:
                 last_exc = exc
                 if not exc.retryable or attempt == attempts - 1:
                     break
                 if not retry_timeouts and exc.code == "upstream_timeout":
+                    break
+                if self._timeout_exhausted_budget(
+                    provider, exc, time.monotonic() - attempt_started
+                ):
                     break
                 # Exponentielles Backoff mit cap (P3-6, BUNDLE-A).
                 await asyncio.sleep(
@@ -1752,6 +1862,7 @@ class ProviderRegistry:
 
             attempts = self.settings.provider_max_retries + 1
             for attempt in range(attempts):
+                attempt_started = time.monotonic()
                 try:
                     attempt_model = candidate_model
                     attempt_payload = dict(candidate_payload)
@@ -1772,8 +1883,9 @@ class ProviderRegistry:
                         candidate_verification_level=capability_profile.verification_level,
                         policy=attempt_policy,
                     )
-                    stream = provider.chat_completions_stream(attempt_payload, call_ctx)
-                    first_chunk = await self._first_chunk(stream, call_ctx, candidate)
+                    stream, first_chunk = await self._open_stream(
+                        provider, attempt_payload, call_ctx, candidate
+                    )
                     route_debug = {
                         "raw_model": raw_model,
                         "resolved_provider": provider_name,
@@ -1896,8 +2008,9 @@ class ProviderRegistry:
                             policy=retry_policy,
                         )
                         try:
-                            stream = provider.chat_completions_stream(retry_payload, call_ctx)
-                            first_chunk = await self._first_chunk(stream, call_ctx, candidate)
+                            stream, first_chunk = await self._open_stream(
+                                provider, retry_payload, call_ctx, candidate
+                            )
                             route_debug = {
                                 "raw_model": raw_model,
                                 "resolved_provider": provider_name,
@@ -1938,6 +2051,10 @@ class ProviderRegistry:
                     last_error = exc
                     should_retry = exc.retryable and attempt < attempts - 1
                     if call_ctx.timeout_s and exc.code == "upstream_timeout":
+                        should_retry = False
+                    if self._timeout_exhausted_budget(
+                        provider, exc, time.monotonic() - attempt_started
+                    ):
                         should_retry = False
                     log_event(
                         logger,

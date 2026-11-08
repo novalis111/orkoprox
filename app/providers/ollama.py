@@ -41,6 +41,9 @@ class OllamaProvider(OpenAICompatibleProvider):
         supports_response_format=True,
         supports_vision=False,
     )
+    # Kein Hedging: ein zweiter Request wuerde die eine lokale GPU doppelt
+    # belasten; Ollama-Haenger faengt das kurze Zeitbudget + OVH-Fallback ab.
+    hedgeable = False
 
     def __init__(
         self,

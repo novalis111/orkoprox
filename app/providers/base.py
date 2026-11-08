@@ -55,6 +55,10 @@ class ProviderError(Exception):
 class BaseProvider(ABC):
     name: str
     capabilities = ProviderCapabilities()
+    # Darf der Router einen haengenden Aufruf per Hedging (zweiter Request nach
+    # Wartezeit) absichern? Nur fuer entfernte, zustandslose Upstreams (OVH,
+    # Mistral); ein lokales Ollama wuerde die eine GPU doppelt belasten.
+    hedgeable: bool = False
 
     @abstractmethod
     async def chat_completions(self, payload: dict[str, Any], ctx: ProviderRequestContext) -> dict[str, Any]:

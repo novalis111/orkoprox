@@ -17,6 +17,8 @@ RETRYABLE_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
 
 
 class OpenAICompatibleProvider(BaseProvider):
+    hedgeable = True
+
     # Adapter-Default: konservativ supports_vision=False. Die echte Vision-
     # Faehigkeit kommt aus der DEFAULT_PROVIDER_CAPABILITY_MATRIX (per
     # Provider-Name) und MODEL_VISION_HINTS (per Modell). Dieser Default
