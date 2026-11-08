@@ -1,3 +1,4 @@
+# AUDITED-PARTIAL-2026-11-08 (orkoprox-befund-buendel-1107): nur Klassenkopf und Konstruktor geprueft.
 from __future__ import annotations
 
 from typing import Any

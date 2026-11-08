@@ -1,3 +1,4 @@
+# AUDITED-2026-11-08 (orkoprox-befund-buendel-1107): Tiefen-Audit, Datei vollstaendig gelesen.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
