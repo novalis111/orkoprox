@@ -7,6 +7,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from email.utils import format_datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -42,7 +43,14 @@ from app.logging_utils import (
 )
 from app.metrics import MetricsStore
 from app.providers.base import ProviderError, ProviderRequestContext
-from app.providers.ovh_catalog import CatalogSnapshot, OvhLiveCatalog, find_deprecated_model
+from app.providers.ovh_catalog import (
+    AnnouncedEol,
+    CatalogSnapshot,
+    OvhLiveCatalog,
+    eol_reached,
+    find_announced_eol,
+    find_deprecated_model,
+)
 from app.providers.ovh_pricing import OVH_MODEL_PRICING_USD
 from app.providers.router import OPENAI_COMPAT_MODEL_ALIASES, ProviderRegistry
 from app.services.content_moderation import (
@@ -603,6 +611,22 @@ def _apply_deprecation_header(response: Any, route_debug: Any) -> None:
     response.headers[f"{_HP}-Model-Deprecated"] = (
         f"{info.get('requested')}; successor={info.get('successor')}; since={info.get('since')}"
     )
+
+
+def _announced_eol_headers(entry: AnnouncedEol | None) -> dict[str, str]:
+    """Header fuer ein Modell mit angekuendigtem Laufzeitende OHNE Nachfolger.
+
+    `Sunset` (RFC 8594) nennt den Stichtag maschinenlesbar, `X-Orkoprox-Model-Deprecated`
+    haelt das Format der Umleitungs-Variante ein (`successor=none`). Der Router leitet
+    hier nicht um — es gibt keinen Nachfolger. Ohne Ankuendigung: keine Header.
+    """
+    if entry is None:
+        return {}
+    eol_dt = datetime(entry.eol.year, entry.eol.month, entry.eol.day, tzinfo=UTC)
+    return {
+        "Sunset": format_datetime(eol_dt, usegmt=True),
+        f"{_HP}-Model-Deprecated": f"{entry.name}; successor=none; eol={entry.eol.isoformat()}",
+    }
 
 
 def _extract_forward_headers(request: Request) -> dict[str, str]:
@@ -2232,6 +2256,17 @@ async def images_generations(
 
     api_key = _extract_api_key(x_api_key, authorization)
 
+    # Angekuendigtes OVH-EOL ohne Nachfolger (ovh_catalog.OVH_ANNOUNCED_EOL): vor dem
+    # Stichtag laeuft der Call normal, Konsumenten sehen das Ende aber im Header.
+    eol_entry = find_announced_eol(resolved_model)
+    eol_headers = _announced_eol_headers(eol_entry)
+    if eol_entry is not None and eol_reached(eol_entry):
+        logger.warning(
+            "images.generations: %s hat EOL %s erreicht, kein Nachfolger konfiguriert",
+            resolved_model,
+            eol_entry.eol.isoformat(),
+        )
+
     payload: dict[str, Any] = {
         "model": resolved_model,
         "prompt": prompt,
@@ -2270,10 +2305,23 @@ async def images_generations(
             detail=f"OVH images.generations request error: {exc}",
         ) from exc
 
+    if response.status_code == 404 and eol_entry is not None:
+        # OVH hat das Bildmodell abgeschaltet (angekuendigtes EOL, kein Nachfolger im
+        # Katalog). Ehrlich 503 mit festem Code statt eines durchgereichten 404, den
+        # Konsumenten fuer einen Pfadfehler halten.
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"image_generation_unavailable: Modell '{resolved_model}' ist bei OVH nicht mehr "
+                f"verfuegbar (EOL {eol_entry.eol.isoformat()}), ein Nachfolger ist nicht konfiguriert."
+            ),
+            headers=eol_headers,
+        )
     if response.status_code >= 400:
         raise HTTPException(
             status_code=502 if response.status_code >= 500 else response.status_code,
             detail=f"OVH images.generations error {response.status_code}: {response.text[:300]}",
+            headers=eol_headers,
         )
 
     data = response.json()
@@ -2308,7 +2356,7 @@ async def images_generations(
             "usage": data.get("usage", {}),
             "model_alias": model_alias,
         },
-        headers=headers_extra,
+        headers={**headers_extra, **eol_headers},
     )
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# AUDITED-PARTIAL-2026-11-27 (orkoprox-ovh-eol-vision-x-migration-1121): Kopf, load_repo, check_catalog/check_alias_targets gelesen; Rest unveraendert (Vorstand 2026-10-16).
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-befund-buendel-1127): Kopf, load_repo, check_catalog/check_alias_targets, run() gelesen; EOL-Pruefung neu; Rest unveraendert (Vorstand 2026-10-16).
 """OVH-Modell-Drift-Wache: vergleicht die OVH-Live-Modellliste mit dem, was wir glauben.
 
 OVH nimmt Modelle ohne Vorwarnung heraus und fuegt neue hinzu (2026-10-16:
@@ -10,6 +10,7 @@ neu). Ohne diese Wache merkt man es erst am 404 eines Kunden. Das Skript prueft
    statischen Katalog ``OVH_MODEL_PRICING_USD`` (Namen + Preise),
 2. alle Alias-/Default-Ziele (``model_alias_map``, Preis-Alias-Map, Fallback-Map,
    ``ovh_*_model``-Settings, Nachfolger aus ``OVH_DEPRECATED_MODELS``),
+   angekuendigte EOL-Termine ohne Nachfolger (``OVH_ANNOUNCED_EOL``, Warnfenster),
 3. die Cheatsheet-Tabelle (``OVH_MODEL_CHEATSHEET.md``): Namen normalisieren,
    dann am Text gegenpruefen — Schreibvarianten sind KEIN Abgang,
 4. je Alias einen Mini-Chat-Probeaufruf gegen den echten orkoprox
@@ -67,6 +68,9 @@ NON_OVH_NAMES = frozenset({"ppl", "stabilityai/stable-diffusion-xl-base-1.0"})
 
 # Aliase ohne Chat-Endpunkt: kein Chat-Probeaufruf moeglich.
 NON_CHAT_ALIASES = frozenset({"embed", "image", "voice", "voice_hq"})
+
+# Ab so vielen Tagen vor einem angekuendigten EOL ohne Nachfolger meldet die Wache Drift.
+EOL_WARN_DAYS = 60
 
 PROBE_PROMPT = "Antworte nur mit dem Wort OK."
 PROBE_MAX_TOKENS = 2000
@@ -162,6 +166,7 @@ class Repo:
     chat_aliases: dict[str, str]  # Alias -> Ziel (alle, fuer Probeaufrufe)
     deprecated: dict[str, str]  # entferntes Modell -> Nachfolger
     base_url: str
+    announced_eol: dict[str, tuple[dt.date, str]] = field(default_factory=dict)  # Modell -> (EOL, Notiz)
 
 
 def load_repo(repo: Path) -> Repo:
@@ -171,7 +176,10 @@ def load_repo(repo: Path) -> Repo:
     sys.path.insert(0, str(repo))
     try:
         from app.config import Settings  # type: ignore[import-not-found]
-        from app.providers.ovh_catalog import OVH_DEPRECATED_MODELS  # type: ignore[import-not-found]
+        from app.providers.ovh_catalog import (  # type: ignore[import-not-found]
+            OVH_ANNOUNCED_EOL,
+            OVH_DEPRECATED_MODELS,
+        )
         from app.providers.ovh_pricing import (  # type: ignore[import-not-found]
             OVH_PRICING_MODEL_ALIASES,
             effective_pricing_table,
@@ -222,6 +230,7 @@ def load_repo(repo: Path) -> Repo:
         chat_aliases=alias_map,
         deprecated=deprecated,
         base_url=str(settings.ovh_base_url),
+        announced_eol={e.name: (e.eol, e.note) for e in OVH_ANNOUNCED_EOL.values()},
     )
 
 
@@ -264,6 +273,27 @@ def check_catalog(repo: Repo, live: dict[str, dict[str, Any]], rep: Report) -> N
                     "steht in OVH_DEPRECATED_MODELS, ist bei OVH aber wieder live — Umleitung verdeckt es",
                 )
             )
+
+
+def check_announced_eol(repo: Repo, live: dict[str, dict[str, Any]], today: dt.date, rep: Report) -> None:
+    """Angekuendigtes EOL ohne Nachfolger: ab ``EOL_WARN_DAYS`` vorher Drift, damit es kein stiller 502 wird.
+
+    Ein Nachfolger gilt als gefunden, wenn der Live-Katalog ein Modell fuehrt, das
+    weder im statischen Preiskatalog steht noch selbst EOL-gelistet ist — das meldet
+    ``check_catalog`` ohnehin als Neuzugang; hier steht dann nur der Zusammenhang.
+    """
+    for name, (eol, note) in sorted(repo.announced_eol.items()):
+        days = (eol - today).days
+        if days > EOL_WARN_DAYS:
+            continue
+        gone = name not in live
+        state = (
+            f"EOL {eol.isoformat()} erreicht/ueberschritten ({-days} Tage)" if days <= 0 else f"EOL {eol.isoformat()} in {days} Tagen"
+        )
+        suffix = " — bei OVH live bereits entfernt" if gone else ""
+        rep.findings.append(
+            Finding("eol_ohne_nachfolger", name, f"{state}, {note}{suffix}; Nachfolger/Ersatz entscheiden und Alias umstellen")
+        )
 
 
 def check_alias_targets(repo: Repo, live: dict[str, dict[str, Any]], rep: Report) -> None:
@@ -557,6 +587,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--melden", action="store_true", help="bei Drift/Nicht-Pruefbar: orko_melden.sh warn ovh-drift")
     p.add_argument("--bump", action="store_true", help=f"bei sauberem Vollauf: bump_rotting_part.sh {ROTTING_ID}")
     p.add_argument("--orko-scripts", type=Path, default=DEFAULT_ORKO_SCRIPTS)
+    p.add_argument("--heute", type=dt.date.fromisoformat, default=None, metavar="JJJJ-MM-TT",
+                   help="Stichtag fuer die EOL-Pruefung (Default: heute; fuer Tests/Sabotage-Probe)")
     p.add_argument("--simuliere-abgang", action="append", default=[], metavar="MODELL",
                    help="Sabotage-Probe: Modell aus der Live-Liste entfernen (Exit muss 1 sein)")
     p.add_argument("--simuliere-neuzugang", action="append", default=[], metavar="MODELL",
@@ -584,6 +616,7 @@ def run(args: argparse.Namespace) -> tuple[Report, dict[str, dict[str, Any]] | N
 
     check_catalog(repo, live, rep)
     check_alias_targets(repo, live, rep)
+    check_announced_eol(repo, live, args.heute or dt.date.today(), rep)
     try:
         cheat_text = args.cheatsheet.read_text(encoding="utf-8")
     except OSError as exc:

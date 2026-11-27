@@ -1,4 +1,4 @@
-# AUDITED-2026-10-16 (orkoprox-modellkatalog-drift-wache-1016): Tiefen-Audit, Datei vollstaendig gelesen.
+# AUDITED-2026-11-27 (orkoprox-befund-buendel-1127): Tiefen-Audit, Datei vollstaendig gelesen.
 """OVH-Modellkatalog: Abgaenge mit Nachfolger und der gecachte Live-Katalog.
 
 OVH nimmt Modelle ohne Vorwarnung aus dem Angebot (Live-Messung 2026-10-16:
@@ -22,6 +22,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass
+from datetime import date, datetime, timezone
 from typing import Final, Literal
 
 import httpx
@@ -90,6 +91,57 @@ def find_deprecated_model(model: str | None) -> DeprecatedModel | None:
         if prefix.lower() in {"ovh", "ovh_ai_endpoints"}:
             normalized = rest
     return OVH_DEPRECATED_MODELS.get(normalized.lower())
+
+
+@dataclass(frozen=True)
+class AnnouncedEol:
+    """Von OVH angekuendigtes Laufzeitende OHNE Nachfolger im Angebot.
+
+    Anders als ``DeprecatedModel`` (Modell ist schon weg, Nachfolger steht) leitet der
+    Router hier NICHT um: es gibt nichts, wohin man umleiten koennte. Der Eintrag
+    macht das Ende nur sichtbar (Sunset-Header, ehrliche Fehlerantwort, Drift-Wache),
+    damit es kein stiller 502 am Stichtag wird.
+    """
+
+    name: str
+    eol: date
+    source: str
+    note: str
+
+
+# Stand 2026-11-27: Live-Katalog hat KEIN Bildmodell ausser SDXL; ein Nachfolger
+# (z. B. FLUX/SD3) ist nicht angekuendigt. Sobald OVH eines liefert, meldet die
+# Drift-Wache es als Neuzugang — dann Alias ``image`` umstellen und den Eintrag
+# nach ``_DEPRECATED`` (mit Nachfolger) ueberfuehren.
+_ANNOUNCED_EOL: Final[tuple[AnnouncedEol, ...]] = (
+    AnnouncedEol(
+        name="stable-diffusion-xl-base-v10",
+        eol=date(2027, 2, 10),
+        source="OVH-Ankuendigung (Mail vom 10.11.2026), Welle orkoprox-ovh-eol-vision-x-migration-1121",
+        note="kein Bild-Nachfolger im OVH-Live-Katalog (gemessen 2026-11-27)",
+    ),
+)
+
+OVH_ANNOUNCED_EOL: Final[dict[str, AnnouncedEol]] = {e.name.lower(): e for e in _ANNOUNCED_EOL}
+
+
+def _normalize_ovh_name(model: str | None) -> str:
+    normalized = (model or "").strip()
+    if "/" in normalized:
+        prefix, rest = normalized.split("/", 1)
+        if prefix.lower() in {"ovh", "ovh_ai_endpoints"}:
+            normalized = rest
+    return normalized.lower()
+
+
+def find_announced_eol(model: str | None) -> AnnouncedEol | None:
+    """Liefert die EOL-Ankuendigung zu `model` (case-insensitiv, `ovh/`-Praefix egal)."""
+    return OVH_ANNOUNCED_EOL.get(_normalize_ovh_name(model))
+
+
+def eol_reached(entry: AnnouncedEol, on: date | None = None) -> bool:
+    """True ab dem EOL-Tag (inklusive). Default-Stichtag: heute, UTC."""
+    return (on or datetime.now(timezone.utc).date()) >= entry.eol
 
 
 CatalogStatus = Literal["live", "stale", "unverified"]
@@ -236,10 +288,14 @@ class OvhLiveCatalog:
 
 
 __all__ = [
+    "OVH_ANNOUNCED_EOL",
     "OVH_DEPRECATED_MODELS",
+    "AnnouncedEol",
     "CatalogSnapshot",
     "CatalogStatus",
     "DeprecatedModel",
     "OvhLiveCatalog",
+    "eol_reached",
+    "find_announced_eol",
     "find_deprecated_model",
 ]

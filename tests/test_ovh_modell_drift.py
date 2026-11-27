@@ -67,8 +67,14 @@ def env(tmp_path: Path) -> dict[str, Path]:
     return {"live": live, "cheat": cheat, "dir": tmp_path}
 
 
+# Fester Stichtag: ohne ihn kippt jeder "sauber"-Test, sobald das SDXL-EOL-Fenster (60 Tage
+# vor 2027-02-10) erreicht ist. Die EOL-Tests unten setzen ihren eigenen Stichtag.
+_HEUTE = "2026-11-27"
+
+
 def _run(env: dict[str, Path], *extra: str) -> int:
-    return drift.main(["--live-json", str(env["live"]), "--cheatsheet", str(env["cheat"]), *extra])
+    heute = [] if "--heute" in extra else ["--heute", _HEUTE]
+    return drift.main(["--live-json", str(env["live"]), "--cheatsheet", str(env["cheat"]), *heute, *extra])
 
 
 # ─── Exit 0 / 1 / 3 ───────────────────────────────────────────────────────
@@ -375,3 +381,29 @@ def test_cannot_check_is_reported_too(env: dict[str, Path], fake_orko: Path) -> 
     assert _run(env, "--ohne-probe", "--melden", "--orko-scripts", str(fake_orko)) == 3
     calls = _calls(fake_orko)
     assert len(calls) == 1 and "konnte nicht pruefen" in calls[0]
+
+
+# ─── Angekuendigtes EOL ohne Nachfolger (SDXL, 2027-02-10) ────────────────
+
+
+def test_eol_outside_warning_window_is_clean(env: dict[str, Path]) -> None:
+    # 75 Tage vor dem EOL: noch kein Alarm.
+    assert _run(env, "--ohne-probe", "--heute", "2026-11-27") == 0
+
+
+def test_eol_inside_warning_window_is_exit_1(env: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    """Sabotage-Probe: ohne die EOL-Pruefung bliebe das hier Exit 0."""
+    assert _run(env, "--ohne-probe", "--heute", "2026-12-15") == 1
+    out = capsys.readouterr().out
+    assert "[eol_ohne_nachfolger] stable-diffusion-xl-base-v10" in out
+    assert "EOL 2027-02-10 in 57 Tagen" in out
+
+
+def test_eol_window_starts_exactly_60_days_before(env: dict[str, Path]) -> None:
+    assert _run(env, "--ohne-probe", "--heute", "2026-12-11") == 0  # 61 Tage
+    assert _run(env, "--ohne-probe", "--heute", "2026-12-12") == 1  # 60 Tage
+
+
+def test_eol_reached_is_exit_1_and_names_overrun(env: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    assert _run(env, "--ohne-probe", "--heute", "2027-02-12") == 1
+    assert "erreicht/ueberschritten (2 Tage)" in capsys.readouterr().out
