@@ -1,3 +1,4 @@
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-ovh-eol-vision-x-migration-1121): nur Z. 1-200 (Guard-Pre/Post-Aufrufpfad) gelesen.
 """Qwen3Guard content-moderation layer.
 
 Pre-filter (Qwen3Guard-Gen-0.6B): checks user input before LLM call.
@@ -5,7 +6,9 @@ Post-filter (Qwen3Guard-Gen-8B): checks LLM output before delivery.
 
 EU AI Act mapping: Art. 9 (Risk), 13 (Transparency), 14 (Human-in-Loop), 52 (AI labelling).
 
-Cost: $0.0/Token (free tier OVH).
+Cost: kostenlos bis 2026-12-09; ab 2026-12-10 abgerechnet (OVH_ANNOUNCED_PRICES in
+app/providers/ovh_pricing.py). Guard-Aufrufe laufen ausserhalb des Tenant-Meterings
+(Betreiberkosten, nicht Tenant-Quota).
 Latency (Bench 2026-05-04): 0.6B p95=436ms, 8B p95=759ms.
 
 Fail-open: bei Guard-Ausfall NICHT blockieren (Verfuegbarkeits-Pflicht);

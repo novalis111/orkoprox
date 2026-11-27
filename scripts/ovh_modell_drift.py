@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# AUDITED-2026-10-16 (orkoprox-modellkatalog-drift-wache-1016): Tiefen-Audit, Datei vollstaendig gelesen.
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-ovh-eol-vision-x-migration-1121): Kopf, load_repo, check_catalog/check_alias_targets gelesen; Rest unveraendert (Vorstand 2026-10-16).
 """OVH-Modell-Drift-Wache: vergleicht die OVH-Live-Modellliste mit dem, was wir glauben.
 
 OVH nimmt Modelle ohne Vorwarnung heraus und fuegt neue hinzu (2026-10-16:
@@ -173,8 +173,8 @@ def load_repo(repo: Path) -> Repo:
         from app.config import Settings  # type: ignore[import-not-found]
         from app.providers.ovh_catalog import OVH_DEPRECATED_MODELS  # type: ignore[import-not-found]
         from app.providers.ovh_pricing import (  # type: ignore[import-not-found]
-            OVH_MODEL_PRICING_USD,
             OVH_PRICING_MODEL_ALIASES,
+            effective_pricing_table,
         )
     except Exception as exc:
         raise CheckError(f"Repo-Import fehlgeschlagen ({repo}): {type(exc).__name__}: {exc}") from exc
@@ -217,7 +217,7 @@ def load_repo(repo: Path) -> Repo:
         add(f"nachfolger von {old}", new)
     return Repo(
         path=repo,
-        pricing={k: dict(v) for k, v in OVH_MODEL_PRICING_USD.items()},
+        pricing=effective_pricing_table(),  # inkl. angekuendigter Preise ab Stichtag
         targets=targets,
         chat_aliases=alias_map,
         deprecated=deprecated,

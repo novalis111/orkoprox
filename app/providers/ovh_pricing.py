@@ -1,4 +1,4 @@
-# AUDITED-2026-10-16 (orkoprox-modellkatalog-drift-wache-1016): Tiefen-Audit, Datei vollstaendig gelesen.
+# AUDITED-2026-11-27 (orkoprox-ovh-eol-vision-x-migration-1121): Tiefen-Audit, Datei vollstaendig gelesen.
 """OVH AI Endpoints — statische Pricing-Map + Cost-Berechnung.
 
 Daten gepullt 2026-05-04 von `GET /v1/models` (anonymous lesbar) plus
@@ -38,6 +38,8 @@ Provenance:
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from threading import Lock
 from typing import Final
 
@@ -115,7 +117,11 @@ OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
         "prompt": 0.00000012, "completion": 0.0,
         "image": 0.0, "request": 0.0,
     },
-    # Free (Guard-Modelle)
+    # Guard-Modelle: bis 2026-12-09 bei OVH kostenlos (Live-Katalog und OVH-Preisseite
+    # zeigen 0, gemessen 2026-11-27). Ab 2026-12-10 kostenpflichtig — der Preis steht
+    # NICHT hier, sondern datiert in OVH_ANNOUNCED_PRICES (unten): so bleibt der
+    # heutige Nullpreis wahr UND kippt am Stichtag ohne Deploy auf den echten Preis.
+    # Wer hier eine Zahl eintraegt, bucht die Guards schon vor dem Stichtag.
     "Qwen3Guard-Gen-8B": {
         "prompt": 0.0, "completion": 0.0,
         "image": 0.0, "request": 0.0,
@@ -167,6 +173,76 @@ OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
         "image": 0.0, "request": 0.0,
     },
 }
+
+
+@dataclass(frozen=True)
+class AnnouncedPrice:
+    """Von OVH angekuendigte Preisaenderung mit Stichtag.
+
+    Preise in EUR je 1M Token (so nennt OVH sie), prompt und completion getrennt.
+    Gilt ab ``effective_from`` (inklusive); davor gilt der Eintrag in
+    ``OVH_MODEL_PRICING_USD``.
+    """
+
+    effective_from: date
+    prompt_eur_per_m: float
+    completion_eur_per_m: float
+    source: str
+
+
+# Angekuendigte Preisaenderungen. ``effective_pricing()`` ueberlagert damit die
+# statische Tabelle — ein Aufruf VOR dem Stichtag rechnet weiter mit dem alten
+# (wahren) Preis, einer danach mit dem neuen; kein Deploy am Stichtag noetig.
+#
+# Qwen3Guard (OVH-Mail 2026-11-10): "ab 10.12.2026 abgerechnet, 0,01 / 0,10 EUR je
+# Mio Token". ⛔ NICHT GEMESSEN: die Mail nennt die zwei Werte, aber nicht, welcher
+# zu 0.6B und welcher zu 8B gehoert; Live-Katalog und OVH-Preisseite zeigen vor dem
+# Stichtag 0 fuer beide. Die Zuordnung (0.01 -> 0.6B, 0.10 -> 8B) folgt der
+# Modellgroesse und ist eine ANNAHME. Sie wird am 2026-12-10 gegen den Live-Katalog
+# geprueft (scripts/ovh_modell_drift.py meldet jede Abweichung als Preis-Drift).
+# Mail nennt EUR je M Token; fuer prompt UND completion wird derselbe Wert angesetzt.
+_GUARD_PRICE_SOURCE: Final[str] = (
+    "OVH-Mail 2026-11-10 (0,01/0,10 EUR je Mio Token ab 2026-12-10); "
+    "Zuordnung nach Modellgroesse ANGENOMMEN, nicht von OVH bestaetigt"
+)
+OVH_ANNOUNCED_PRICES: Final[dict[str, AnnouncedPrice]] = {
+    "Qwen3Guard-Gen-0.6B": AnnouncedPrice(date(2026, 12, 10), 0.01, 0.01, _GUARD_PRICE_SOURCE),
+    "Qwen3Guard-Gen-8B": AnnouncedPrice(date(2026, 12, 10), 0.10, 0.10, _GUARD_PRICE_SOURCE),
+}
+
+
+def _today_utc() -> date:
+    return datetime.now(UTC).date()
+
+
+def effective_pricing(model: str, *, on: date | None = None) -> dict[str, float] | None:
+    """Preiszeile des Modells am Tag ``on`` (Default: heute, UTC), None wenn unbekannt.
+
+    Ueberlagert ``OVH_MODEL_PRICING_USD`` mit ``OVH_ANNOUNCED_PRICES``, sobald der
+    Stichtag erreicht ist. EUR -> USD ueber ``USD_TO_EUR`` (statischer Wert).
+    """
+    pricing_model = resolve_pricing_model(model)
+    base = OVH_MODEL_PRICING_USD.get(pricing_model)
+    if base is None:
+        return None
+    announced = OVH_ANNOUNCED_PRICES.get(pricing_model)
+    if announced is None or (on or _today_utc()) < announced.effective_from:
+        return base
+    return {
+        **base,
+        "prompt": announced.prompt_eur_per_m / USD_TO_EUR / 1_000_000,
+        "completion": announced.completion_eur_per_m / USD_TO_EUR / 1_000_000,
+    }
+
+
+def effective_pricing_table(*, on: date | None = None) -> dict[str, dict[str, float]]:
+    """Die komplette Preistabelle am Tag ``on`` (fuer die Drift-Wache)."""
+    table: dict[str, dict[str, float]] = {}
+    for name in OVH_MODEL_PRICING_USD:
+        row = effective_pricing(name, on=on)
+        if row is not None:
+            table[name] = dict(row)
+    return table
 
 
 # Audio-Pricing (USD pro Audio-Sekunde).
@@ -245,6 +321,7 @@ def cost_usd(
     *,
     n_images: int = 0,
     n_requests: int = 1,
+    on: date | None = None,
 ) -> float | None:
     """Berechnet die OVH-Kosten in USD fuer einen Inference-Call.
 
@@ -259,6 +336,7 @@ def cost_usd(
         n_images: Anzahl generierter Bilder (Default 0). Nur fuer Image-Gen.
         n_requests: Anzahl Requests (Default 1). Wird mit `request`-Cost
                     multipliziert.
+        on: Stichtag fuer angekuendigte Preisaenderungen (Default heute, UTC).
 
     Returns:
         Gesamtkosten in USD. Unbekannte Modelle → None (kein Hard-Fail,
@@ -268,7 +346,7 @@ def cost_usd(
     if not is_priced(pricing_model):
         _warn_unpriced_model_once(pricing_model)
         return None
-    pricing = OVH_MODEL_PRICING_USD.get(pricing_model)
+    pricing = effective_pricing(pricing_model, on=on)
     if pricing is None:
         _warn_unpriced_model_once(pricing_model)
         return None
@@ -287,6 +365,7 @@ def cost_eur(
     *,
     n_images: int = 0,
     n_requests: int = 1,
+    on: date | None = None,
 ) -> float | None:
     """USD-Cost in EUR konvertiert."""
     usd = cost_usd(
@@ -295,6 +374,7 @@ def cost_eur(
         completion_tokens,
         n_images=n_images,
         n_requests=n_requests,
+        on=on,
     )
     return None if usd is None else usd * USD_TO_EUR
 
@@ -343,7 +423,9 @@ def is_priced(model: str) -> bool:
 #
 # Faktor-Heuristik: weight = max(prompt_per_token, completion_per_token) / 0.31e-6.
 # Audio: USD/sec / 0.31e-6 = virtuelle Tokens/sec.
-# Free-Modelle (Guard, SDXL): 0.0 → kostenfrei, blockt Quota nicht.
+# Free-Modelle (SDXL): 0.0 → kostenfrei, blockt Quota nicht.
+# Guard-Modelle: bis 2026-12-09 0.0, danach aus OVH_ANNOUNCED_PRICES abgeleitet
+# (token_weight()) — die Tabelle unten haelt nur den Stand VOR dem Stichtag.
 
 _ANCHOR_USD_PER_TOKEN: Final[float] = 0.00000031  # Mistral-Small Completion = 0.31 USD/M
 
@@ -361,9 +443,10 @@ MODEL_TOKEN_WEIGHT: Final[dict[str, float]] = {
     "bge-m3": 0.05,
     "bge-multilingual-gemma2": 0.05,
     "Qwen3-Embedding-8B": 0.4,
-    # Free
+    # Guard: Stand vor 2026-12-10 (kostenlos); danach token_weight() -> OVH_ANNOUNCED_PRICES
     "Qwen3Guard-Gen-0.6B": 0.0,
     "Qwen3Guard-Gen-8B": 0.0,
+    # Free
     "stable-diffusion-xl-base-v10": 0.0,
     "stabilityai/stable-diffusion-xl-base-1.0": 0.0,
 }
@@ -380,11 +463,30 @@ AUDIO_TOKEN_WEIGHT_PER_SEC: Final[dict[str, float]] = {
 }
 
 
+def token_weight(model: str, *, on: date | None = None) -> float:
+    """Quota-Gewicht des Modells am Tag ``on`` (Default heute, UTC).
+
+    Statisches Gewicht aus ``MODEL_TOKEN_WEIGHT``; ab dem Stichtag einer
+    angekuendigten Preisaenderung (``OVH_ANNOUNCED_PRICES``) nach derselben
+    Heuristik wie die Tabelle abgeleitet: max(prompt, completion) / Anker.
+    Unbekannte Modelle: 1.0 (konservativ).
+    """
+    pricing_model = resolve_pricing_model(model)
+    announced = OVH_ANNOUNCED_PRICES.get(pricing_model)
+    if announced is not None and (on or _today_utc()) >= announced.effective_from:
+        pricing = effective_pricing(pricing_model, on=on)
+        if pricing is not None:
+            return max(pricing["prompt"], pricing["completion"]) / _ANCHOR_USD_PER_TOKEN
+    return MODEL_TOKEN_WEIGHT.get(pricing_model, 1.0)
+
+
 def billable_tokens(
     model: str,
     prompt_tokens: int = 0,
     completion_tokens: int = 0,
     audio_seconds: float = 0.0,
+    *,
+    on: date | None = None,
 ) -> int:
     """Gewichtete Tokens fuer Quota-Tracking.
 
@@ -407,7 +509,7 @@ def billable_tokens(
         Free-Modellen ohne Audio: 0.
     """
     pricing_model = resolve_pricing_model(model)
-    w = MODEL_TOKEN_WEIGHT.get(pricing_model, 1.0)
+    w = token_weight(pricing_model, on=on)
     audio_w = AUDIO_TOKEN_WEIGHT_PER_SEC.get(pricing_model, 0.0)
     weighted = (prompt_tokens + completion_tokens) * w + audio_seconds * audio_w
     if weighted <= 0:
@@ -418,15 +520,20 @@ def billable_tokens(
 __all__ = [
     "AUDIO_TOKEN_WEIGHT_PER_SEC",
     "MODEL_TOKEN_WEIGHT",
+    "OVH_ANNOUNCED_PRICES",
     "OVH_AUDIO_PRICING_USD",
     "OVH_MODEL_PRICING_USD",
     "OVH_PRICING_MODEL_ALIASES",
     "USD_TO_EUR",
+    "AnnouncedPrice",
     "audio_cost_eur",
     "audio_cost_usd",
     "billable_tokens",
     "cost_eur",
     "cost_usd",
+    "effective_pricing",
+    "effective_pricing_table",
     "is_priced",
     "resolve_pricing_model",
+    "token_weight",
 ]
