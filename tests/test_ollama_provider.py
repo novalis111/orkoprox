@@ -76,7 +76,7 @@ def test_local_tier_aliases_route_to_ollama(alias: str):
         ("chat", "Mistral-Small-3.2-24B-Instruct-2506"),
         ("reason", "gpt-oss-120b"),
         ("long_context", "Qwen3.5-9B"),
-        ("xhigh", "Meta-Llama-3_3-70B-Instruct"),
+        ("xhigh", "DeepSeek-V4.1-Flash-1017"),  # OVH-EOL-Migration 2026-11-27
         ("voice_hq", "whisper-large-v3"),
     ],
 )
