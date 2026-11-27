@@ -1,0 +1,5056 @@
+{
+ "stufe": "kandidat",
+ "zeitpunkt_utc": "2026-11-27T04:23:43Z",
+ "repo_sha": "564bc86",
+ "proxy": "http://127.0.0.1:18121",
+ "parameter": {
+  "temperature": 0.1,
+  "vision_max_tokens": 4000,
+  "text_max_tokens": 3500,
+  "seed_start": 1121,
+  "n_je_klasse": 10,
+  "konsumenten_timeout_s": 75.0
+ },
+ "faelle_hash": "c95c3acd297b2fc7",
+ "prompts": {
+  "beleg_dicht_01": "56cdcc0c6e6c",
+  "beleg_dicht_02": "56cdcc0c6e6c",
+  "beleg_dicht_03": "56cdcc0c6e6c",
+  "beleg_dicht_04": "56cdcc0c6e6c",
+  "beleg_dicht_05": "56cdcc0c6e6c",
+  "beleg_dicht_06": "56cdcc0c6e6c",
+  "beleg_dicht_07": "56cdcc0c6e6c",
+  "beleg_dicht_08": "56cdcc0c6e6c",
+  "beleg_dicht_09": "56cdcc0c6e6c",
+  "beleg_dicht_10": "56cdcc0c6e6c",
+  "handschrift_01": "ab528b91be9f",
+  "handschrift_02": "ab528b91be9f",
+  "handschrift_03": "ab528b91be9f",
+  "handschrift_04": "ab528b91be9f",
+  "handschrift_05": "ab528b91be9f",
+  "handschrift_06": "ab528b91be9f",
+  "handschrift_07": "ab528b91be9f",
+  "handschrift_08": "ab528b91be9f",
+  "handschrift_09": "ab528b91be9f",
+  "handschrift_10": "ab528b91be9f",
+  "multipage_01": "7c2adc1664ac",
+  "multipage_02": "7c2adc1664ac",
+  "multipage_03": "7c2adc1664ac",
+  "multipage_04": "7c2adc1664ac",
+  "multipage_05": "7c2adc1664ac",
+  "multipage_06": "7c2adc1664ac",
+  "multipage_07": "7c2adc1664ac",
+  "multipage_08": "7c2adc1664ac",
+  "multipage_09": "7c2adc1664ac",
+  "multipage_10": "7c2adc1664ac",
+  "zaehlen_01": "45c369270f79",
+  "zaehlen_02": "45c369270f79",
+  "zaehlen_03": "45c369270f79",
+  "zaehlen_04": "45c369270f79",
+  "zaehlen_05": "45c369270f79",
+  "zaehlen_06": "45c369270f79",
+  "zaehlen_07": "45c369270f79",
+  "zaehlen_08": "45c369270f79",
+  "zaehlen_09": "45c369270f79",
+  "zaehlen_10": "45c369270f79"
+ },
+ "abbruch_429": [],
+ "ergebnisse": {
+  "ovh/Qwen3.8-27B": {
+   "messungen": [
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_01",
+     "klasse": "beleg_dicht",
+     "latenz_s": 3.31,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 297,
+     "kosten_usd": 0.00204347,
+     "quota_tokens": 27052,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"rechnungsnummer\": \"RE-2026-92362\",\n  \"datum\": \"03.02.2026\",\n  \"ust_id\": \"DE367817420\",\n  \"iban\": \"DE17053399933243176794\",\n  \"netto\": \"101.670,43\",\n  \"brutto\": \"120.987,81\",\n  \"anzahl_positionen\": \"33\"\n}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_02",
+     "klasse": "beleg_dicht",
+     "latenz_s": 4.96,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 445,
+     "kosten_usd": 0.00251559,
+     "quota_tokens": 28575,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"rechnungsnummer\": \"RE-2026-74012\",\n  \"datum\": \"16.01.2026\",\n  \"ust_id\": \"DE637061496\",\n  \"iban\": \"DE75497742114042399764\",\n  \"netto\": \"132.161,99\",\n  \"brutto\": \"157.272,77\",\n  \"anzahl_positionen\": \"34\"\n}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_03",
+     "klasse": "beleg_dicht",
+     "latenz_s": 4.36,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 450,
+     "kosten_usd": 0.0025315399999999997,
+     "quota_tokens": 28627,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"rechnungsnummer\": \"RE-2026-11318\",\n  \"datum\": \"15.03.2026\",\n  \"ust_id\": \"DE487658179\",\n  \"iban\": \"DE10491262870882413945\",\n  \"netto\": \"158.111,30\",\n  \"brutto\": \"188.152,45\",\n  \"anzahl_positionen\": \"31\"\n}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_04",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.84,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 340,
+     "kosten_usd": 0.00218064,
+     "quota_tokens": 27495,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"rechnungsnummer\": \"RE-2026-99328\",\n  \"datum\": \"16.06.2026\",\n  \"ust_id\": \"DE603109557\",\n  \"iban\": \"DE07487138469783007376\",\n  \"netto\": \"174.493,94\",\n  \"brutto\": \"207.647,79\",\n  \"anzahl_positionen\": \"34\"\n}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_05",
+     "klasse": "beleg_dicht",
+     "latenz_s": 3.24,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 341,
+     "kosten_usd": 0.00218383,
+     "quota_tokens": 27505,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"rechnungsnummer\": \"RE-2026-97042\",\n  \"datum\": \"25.12.2026\",\n  \"ust_id\": \"DE887260027\",\n  \"iban\": \"DE61355027171834503514\",\n  \"netto\": \"194.643,63\",\n  \"brutto\": \"231.625,92\",\n  \"anzahl_positionen\": \"38\"\n}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_06",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.7,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 294,
+     "kosten_usd": 0.0020339,
+     "quota_tokens": 27022,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"rechnungsnummer\": \"RE-2026-98823\",\n  \"datum\": \"01.09.2026\",\n  \"ust_id\": \"DE885383460\",\n  \"iban\": \"DE46565457918980473020\",\n  \"netto\": \"130.477,41\",\n  \"brutto\": \"155.268,12\",\n  \"anzahl_positionen\": \"30\"\n}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_07",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.93,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 335,
+     "kosten_usd": 0.00216469,
+     "quota_tokens": 27443,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"rechnungsnummer\": \"RE-2026-96146\",\n  \"datum\": \"09.10.2026\",\n  \"ust_id\": \"DE780655085\",\n  \"iban\": \"DE09853057434877094394\",\n  \"netto\": \"152.602,22\",\n  \"brutto\": \"181.596,64\",\n  \"anzahl_positionen\": \"32\"\n}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_08",
+     "klasse": "beleg_dicht",
+     "latenz_s": 3.67,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 331,
+     "kosten_usd": 0.00215193,
+     "quota_tokens": 27402,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"rechnungsnummer\": \"RE-2026-29362\",\n  \"datum\": \"21.03.2026\",\n  \"ust_id\": \"DE561843905\",\n  \"iban\": \"DE92216202100770651296\",\n  \"netto\": \"105.308,60\",\n  \"brutto\": \"125.317,23\",\n  \"anzahl_positionen\": \"32\"\n}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_09",
+     "klasse": "beleg_dicht",
+     "latenz_s": 3.32,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 289,
+     "kosten_usd": 0.00201795,
+     "quota_tokens": 26970,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"rechnungsnummer\": \"RE-2026-65056\",\n  \"datum\": \"26.03.2026\",\n  \"ust_id\": \"DE213202963\",\n  \"iban\": \"DE38281130870496192885\",\n  \"netto\": \"131.144,19\",\n  \"brutto\": \"156.061,59\",\n  \"anzahl_positionen\": \"38\"\n}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_10",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.61,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2332,
+     "completion_tokens": 296,
+     "kosten_usd": 0.00204028,
+     "quota_tokens": 27042,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-00037\",\n  \"datum\": \"17.04.2026\",\n  \"ust_id\": \"DE000959644\",\n  \"iban\": \"DE90774550172834715934\",\n  \"netto\": \"107.230,91\",\n  \"brutto\": \"127.604,78\",\n  \"anzahl_positionen\": \"32\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_01",
+     "klasse": "handschrift",
+     "latenz_s": 2.44,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 175,
+     "kosten_usd": 0.00093848,
+     "quota_tokens": 10125,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Monika Lange\",\n  \"datum\": \"27.04.2026\",\n  \"betrag\": \"128,09 EUR\",\n  \"telefon\": \"0171 86914 53\",\n  \"zweck\": \"Montage\"\n}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_02",
+     "klasse": "handschrift",
+     "latenz_s": 2.26,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 221,
+     "kosten_usd": 0.00108522,
+     "quota_tokens": 10599,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Norbert Köhler\",\n  \"datum\": \"14.04.2026\",\n  \"betrag\": \"768,09 EUR\",\n  \"telefon\": \"0176 4012073\",\n  \"zweck\": \"Reparatur\"\n}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_03",
+     "klasse": "handschrift",
+     "latenz_s": 1.86,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 203,
+     "kosten_usd": 0.0010278,
+     "quota_tokens": 10413,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": false,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 4,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Anna Köhler\",\n  \"datum\": \"27.03.2026\",\n  \"betrag\": \"466 10 EUR\",\n  \"telefon\": \"0160 6168521\",\n  \"zweck\": \"Reparatur\"\n}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_04",
+     "klasse": "handschrift",
+     "latenz_s": 2.29,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 265,
+     "kosten_usd": 0.00122558,
+     "quota_tokens": 11051,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Karin Sommer\",\n  \"datum\": \"02.08.2026\",\n  \"betrag\": \"319,59 EUR\",\n  \"telefon\": \"0160 928 0257\",\n  \"zweck\": \"Beratung\"\n}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_05",
+     "klasse": "handschrift",
+     "latenz_s": 2.36,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 239,
+     "kosten_usd": 0.00114264,
+     "quota_tokens": 10784,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Hans Hartmann\",\n  \"datum\": \"17.11.2026\",\n  \"betrag\": \"373,77 EUR\",\n  \"telefon\": \"0172 8914729\",\n  \"zweck\": \"Gutschrift\"\n}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_06",
+     "klasse": "handschrift",
+     "latenz_s": 2.34,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 201,
+     "kosten_usd": 0.00102142,
+     "quota_tokens": 10393,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Dieter Sommer\",\n  \"datum\": \"19.12.2026\",\n  \"betrag\": \"465,53 EUR\",\n  \"telefon\": \"01 60 88 98 173\",\n  \"zweck\": \"Beratung\"\n}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_07",
+     "klasse": "handschrift",
+     "latenz_s": 2.18,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 208,
+     "kosten_usd": 0.00104375,
+     "quota_tokens": 10465,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\"kunde\":\"Dieter Vogel\",\"datum\":\"13.12.2026\",\"betrag\":\"312,59 EUR\",\"telefon\":\"0171 1178209\",\"zweck\":\"Gutschrift\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_08",
+     "klasse": "handschrift",
+     "latenz_s": 2.2,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 194,
+     "kosten_usd": 0.00099909,
+     "quota_tokens": 10321,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Elke Müller\",\n  \"datum\": \"10.11.2026\",\n  \"betrag\": \"806,33 EUR\",\n  \"telefon\": \"0171 2019639\",\n  \"zweck\": \"Gutschrift\"\n}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_09",
+     "klasse": "handschrift",
+     "latenz_s": 2.11,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 191,
+     "kosten_usd": 0.00098952,
+     "quota_tokens": 10290,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Hans Fuchs\",\n  \"datum\": \"01.12.2026\",\n  \"betrag\": \"582,11 EUR\",\n  \"telefon\": \"0176 7504592\",\n  \"zweck\": \"Beratung\"\n}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_10",
+     "klasse": "handschrift",
+     "latenz_s": 2.4,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 809,
+     "completion_tokens": 205,
+     "kosten_usd": 0.00103418,
+     "quota_tokens": 10434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Monika Heller\",\n  \"datum\": \"07.03.2026\",\n  \"betrag\": \"525,90 EUR\",\n  \"telefon\": \"0172 5659846\",\n  \"zweck\": \"Lieferung\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_01",
+     "klasse": "multipage",
+     "latenz_s": 3.82,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 486,
+     "kosten_usd": 0.00323576,
+     "quota_tokens": 41901,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-230670\",\n  \"partei_a\": \"Wiese Metallwaren GmbH\",\n  \"partei_b\": \"Ackermann Verpackungen GmbH\",\n  \"laufzeit_monate\": \"24\",\n  \"kuendigungsfrist_wochen\": \"6\",\n  \"monatspreis\": \"558,00\",\n  \"gesamtsumme\": \"13.392,00\",\n  \"datum\": \"23.06.2026\",\n  \"ort\": \"Köln\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_02",
+     "klasse": "multipage",
+     "latenz_s": 4.04,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 474,
+     "kosten_usd": 0.00319748,
+     "quota_tokens": 41777,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-724170\",\n  \"partei_a\": \"Lange Maschinenbau GmbH\",\n  \"partei_b\": \"Kruse Elektrogroßhandel GmbH\",\n  \"laufzeit_monate\": \"24\",\n  \"kuendigungsfrist_wochen\": \"4\",\n  \"monatspreis\": \"766,00\",\n  \"gesamtsumme\": \"18.384,00\",\n  \"datum\": \"08.11.2026\",\n  \"ort\": \"Stuttgart\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_03",
+     "klasse": "multipage",
+     "latenz_s": 4.55,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 674,
+     "kosten_usd": 0.00383548,
+     "quota_tokens": 43835,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-924794\",\n  \"partei_a\": \"Schäfer Elektrogroßhandel GmbH\",\n  \"partei_b\": \"Hartmann Werkzeughandel GmbH\",\n  \"laufzeit_monate\": \"48\",\n  \"kuendigungsfrist_wochen\": \"6\",\n  \"monatspreis\": \"159,00\",\n  \"gesamtsumme\": \"7.632,00\",\n  \"datum\": \"09.05.2026\",\n  \"ort\": \"München\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_04",
+     "klasse": "multipage",
+     "latenz_s": 4.0,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 417,
+     "kosten_usd": 0.00301565,
+     "quota_tokens": 41191,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-695758\",\n  \"partei_a\": \"Müller Maschinenbau GmbH\",\n  \"partei_b\": \"Wiese Werkzeughandel GmbH\",\n  \"laufzeit_monate\": \"36\",\n  \"kuendigungsfrist_wochen\": \"6\",\n  \"monatspreis\": \"520,00\",\n  \"gesamtsumme\": \"18.720,00\",\n  \"datum\": \"27.08.2026\",\n  \"ort\": \"Hamburg\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_05",
+     "klasse": "multipage",
+     "latenz_s": 4.35,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 540,
+     "kosten_usd": 0.00340802,
+     "quota_tokens": 42457,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-112572\",\n  \"partei_a\": \"Fuchs Verpackungen GmbH\",\n  \"partei_b\": \"Köhler Gartenbedarf GmbH\",\n  \"laufzeit_monate\": \"48\",\n  \"kuendigungsfrist_wochen\": \"8\",\n  \"monatspreis\": \"180,00\",\n  \"gesamtsumme\": \"8.640,00\",\n  \"datum\": \"25.09.2026\",\n  \"ort\": \"Köln\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_06",
+     "klasse": "multipage",
+     "latenz_s": 4.6,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 413,
+     "kosten_usd": 0.0030028900000000002,
+     "quota_tokens": 41150,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-450328\",\n  \"partei_a\": \"Schäfer Werkzeughandel GmbH\",\n  \"partei_b\": \"Berger Baustoffe GmbH\",\n  \"laufzeit_monate\": \"24\",\n  \"kuendigungsfrist_wochen\": \"4\",\n  \"monatspreis\": \"862,00\",\n  \"gesamtsumme\": \"20.688,00\",\n  \"datum\": \"05.08.2026\",\n  \"ort\": \"Hamburg\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_07",
+     "klasse": "multipage",
+     "latenz_s": 4.48,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 519,
+     "kosten_usd": 0.00334103,
+     "quota_tokens": 42240,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-184784\",\n  \"partei_a\": \"Pohl Werkzeughandel GmbH\",\n  \"partei_b\": \"Brandt Werkzeughandel GmbH\",\n  \"laufzeit_monate\": \"24\",\n  \"kuendigungsfrist_wochen\": \"8\",\n  \"monatspreis\": \"509,00\",\n  \"gesamtsumme\": \"12.216,00\",\n  \"datum\": \"08.06.2026\",\n  \"ort\": \"Erfurt\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_08",
+     "klasse": "multipage",
+     "latenz_s": 3.28,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 335,
+     "kosten_usd": 0.00275407,
+     "quota_tokens": 40347,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-031512\",\n  \"partei_a\": \"Brandt Sanitärtechnik GmbH\",\n  \"partei_b\": \"Ackermann Bürobedarf GmbH\",\n  \"laufzeit_monate\": \"18\",\n  \"kuendigungsfrist_wochen\": \"8\",\n  \"monatspreis\": \"543,00\",\n  \"gesamtsumme\": \"9.774,00\",\n  \"datum\": \"10.10.2026\",\n  \"ort\": \"Hannover\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_09",
+     "klasse": "multipage",
+     "latenz_s": 3.53,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 505,
+     "kosten_usd": 0.00329637,
+     "quota_tokens": 42096,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-367298\",\n  \"partei_a\": \"Sommer Gartenbedarf GmbH\",\n  \"partei_b\": \"Wiese Werkzeughandel GmbH\",\n  \"laufzeit_monate\": \"18\",\n  \"kuendigungsfrist_wochen\": \"4\",\n  \"monatspreis\": \"488,00\",\n  \"gesamtsumme\": \"8.784,00\",\n  \"datum\": \"25.12.2026\",\n  \"ort\": \"Dresden\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_10",
+     "klasse": "multipage",
+     "latenz_s": 4.67,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3586,
+     "completion_tokens": 654,
+     "kosten_usd": 0.00377168,
+     "quota_tokens": 43630,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-872091\",\n  \"partei_a\": \"Hartmann Elektrogroßhandel GmbH\",\n  \"partei_b\": \"Ackermann Sanitärtechnik GmbH\",\n  \"laufzeit_monate\": \"18\",\n  \"kuendigungsfrist_wochen\": \"4\",\n  \"monatspreis\": \"564,00\",\n  \"gesamtsumme\": \"10.152,00\",\n  \"datum\": \"26.08.2026\",\n  \"ort\": \"Stuttgart\"\n}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_01",
+     "klasse": "zaehlen",
+     "latenz_s": 5.63,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 337,
+     "kosten_usd": 0.00144962,
+     "quota_tokens": 11669,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 7}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_02",
+     "klasse": "zaehlen",
+     "latenz_s": 12.84,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 1790,
+     "kosten_usd": 0.00608469,
+     "quota_tokens": 26620,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 28}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_03",
+     "klasse": "zaehlen",
+     "latenz_s": 7.28,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 1227,
+     "kosten_usd": 0.00428872,
+     "quota_tokens": 20827,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 22}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_04",
+     "klasse": "zaehlen",
+     "latenz_s": 4.33,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 724,
+     "kosten_usd": 0.00268415,
+     "quota_tokens": 15651,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 11}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_05",
+     "klasse": "zaehlen",
+     "latenz_s": 11.39,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 2182,
+     "kosten_usd": 0.00733517,
+     "quota_tokens": 30654,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 26}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_06",
+     "klasse": "zaehlen",
+     "latenz_s": 13.46,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 1875,
+     "kosten_usd": 0.00635584,
+     "quota_tokens": 27495,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 28}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_07",
+     "klasse": "zaehlen",
+     "latenz_s": 6.33,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 1083,
+     "kosten_usd": 0.00382936,
+     "quota_tokens": 19345,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 22}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_08",
+     "klasse": "zaehlen",
+     "latenz_s": 6.34,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 1107,
+     "kosten_usd": 0.0039059200000000002,
+     "quota_tokens": 19592,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 14}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_09",
+     "klasse": "zaehlen",
+     "latenz_s": 12.05,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 2247,
+     "kosten_usd": 0.0075425200000000005,
+     "quota_tokens": 31323,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 27}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_10",
+     "klasse": "zaehlen",
+     "latenz_s": 1.87,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 797,
+     "completion_tokens": 256,
+     "kosten_usd": 0.00119123,
+     "quota_tokens": 10835,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n{\"anzahl\": 4}"
+    }
+   ],
+   "aggregat": {
+    "beleg_dicht": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 1.0,
+     "treffer": 70,
+     "felder_gesamt": 70,
+     "latenz_p50_s": 3.24,
+     "latenz_p95_s": 4.96,
+     "latenz_mittel_s": 3.39,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 23320,
+     "completion_tokens": 3418,
+     "kosten_usd": 0.02186,
+     "quota_tokens": 275133
+    },
+    "handschrift": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.98,
+     "treffer": 49,
+     "felder_gesamt": 50,
+     "latenz_p50_s": 2.26,
+     "latenz_p95_s": 2.44,
+     "latenz_mittel_s": 2.24,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 8090,
+     "completion_tokens": 2102,
+     "kosten_usd": 0.01051,
+     "quota_tokens": 104875
+    },
+    "multipage": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 1.0,
+     "treffer": 90,
+     "felder_gesamt": 90,
+     "latenz_p50_s": 4.04,
+     "latenz_p95_s": 4.67,
+     "latenz_mittel_s": 4.13,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 35860,
+     "completion_tokens": 5017,
+     "kosten_usd": 0.03286,
+     "quota_tokens": 420624
+    },
+    "zaehlen": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 1.0,
+     "treffer": 10,
+     "felder_gesamt": 10,
+     "latenz_p50_s": 6.34,
+     "latenz_p95_s": 13.46,
+     "latenz_mittel_s": 8.15,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 7970,
+     "completion_tokens": 12828,
+     "kosten_usd": 0.04467,
+     "quota_tokens": 214011,
+     "mittlere_abweichung": 0.0,
+     "exakt": 10,
+     "innerhalb_1": 10
+    },
+    "_gesamt": {
+     "faelle": 40,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.9955,
+     "treffer": 219,
+     "felder_gesamt": 220,
+     "latenz_p50_s": 3.53,
+     "latenz_p95_s": 12.05,
+     "latenz_mittel_s": 4.48,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 75240,
+     "completion_tokens": 23365,
+     "kosten_usd": 0.1099,
+     "quota_tokens": 1014643
+    }
+   }
+  },
+  "ovh/Qwen3.5-397B-A17B": {
+   "messungen": [
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_01",
+     "klasse": "beleg_dicht",
+     "latenz_s": 6.03,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 1010,
+     "kosten_usd": 0.005918400000000001,
+     "quota_tokens": 45243,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-92362\",\n  \"datum\": \"03.02.2026\",\n  \"ust_id\": \"DE367817420\",\n  \"iban\": \"DE17053399933243176794\",\n  \"netto\": \"101.670,43\",\n  \"brutto\": \"120.987,81\",\n  \"anzahl_positionen\": \"33\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_02",
+     "klasse": "beleg_dicht",
+     "latenz_s": 5.01,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 879,
+     "kosten_usd": 0.00536165,
+     "quota_tokens": 43447,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-74012\",\n  \"datum\": \"16.01.2026\",\n  \"ust_id\": \"DE637061496\",\n  \"iban\": \"DE75497742114042399764\",\n  \"netto\": \"132.161,99\",\n  \"brutto\": \"157.272,77\",\n  \"anzahl_positionen\": \"34\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_03",
+     "klasse": "beleg_dicht",
+     "latenz_s": 4.81,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 916,
+     "kosten_usd": 0.0055189,
+     "quota_tokens": 43954,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-11318\",\n  \"datum\": \"15.03.2026\",\n  \"ust_id\": \"DE487658179\",\n  \"iban\": \"DE10491262870882413945\",\n  \"netto\": \"158.111,30\",\n  \"brutto\": \"188.152,45\",\n  \"anzahl_positionen\": \"31\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_04",
+     "klasse": "beleg_dicht",
+     "latenz_s": 4.69,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 881,
+     "kosten_usd": 0.005370150000000001,
+     "quota_tokens": 43474,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-99328\",\n  \"datum\": \"16.06.2026\",\n  \"ust_id\": \"DE603109557\",\n  \"iban\": \"DE07487138469783007376\",\n  \"netto\": \"174.493,94\",\n  \"brutto\": \"207.647,79\",\n  \"anzahl_positionen\": \"34\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_05",
+     "klasse": "beleg_dicht",
+     "latenz_s": 5.94,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 929,
+     "kosten_usd": 0.00557415,
+     "quota_tokens": 44132,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-97042\",\n  \"datum\": \"25.12.2026\",\n  \"ust_id\": \"DE887260027\",\n  \"iban\": \"DE61355027171834503514\",\n  \"netto\": \"194.643,63\",\n  \"brutto\": \"231.625,92\",\n  \"anzahl_positionen\": \"38\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_06",
+     "klasse": "beleg_dicht",
+     "latenz_s": 5.87,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 912,
+     "kosten_usd": 0.0055019000000000005,
+     "quota_tokens": 43899,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-98823\",\n  \"datum\": \"01.09.2026\",\n  \"ust_id\": \"DE885383460\",\n  \"iban\": \"DE46565457918980473020\",\n  \"netto\": \"130.477,41\",\n  \"brutto\": \"155.268,12\",\n  \"anzahl_positionen\": \"30\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_07",
+     "klasse": "beleg_dicht",
+     "latenz_s": 5.94,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 922,
+     "kosten_usd": 0.0055444,
+     "quota_tokens": 44037,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-96146\",\n  \"datum\": \"09.10.2026\",\n  \"ust_id\": \"DE780655085\",\n  \"iban\": \"DE09853057434877094394\",\n  \"netto\": \"152.602,22\",\n  \"brutto\": \"181.596,64\",\n  \"anzahl_positionen\": \"32\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_08",
+     "klasse": "beleg_dicht",
+     "latenz_s": 6.25,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 873,
+     "kosten_usd": 0.00533615,
+     "quota_tokens": 43365,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-29362\",\n  \"datum\": \"21.03.2026\",\n  \"ust_id\": \"DE561843905\",\n  \"iban\": \"DE92216202100770651296\",\n  \"netto\": \"105.308,60\",\n  \"brutto\": \"125.317,23\",\n  \"anzahl_positionen\": \"32\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_09",
+     "klasse": "beleg_dicht",
+     "latenz_s": 5.61,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 855,
+     "kosten_usd": 0.005259649999999999,
+     "quota_tokens": 43118,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-65056\",\n  \"datum\": \"26.03.2026\",\n  \"ust_id\": \"DE213202963\",\n  \"iban\": \"DE38281130870496192885\",\n  \"netto\": \"131.144,19\",\n  \"brutto\": \"156.061,59\",\n  \"anzahl_positionen\": \"38\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_10",
+     "klasse": "beleg_dicht",
+     "latenz_s": 5.93,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2290,
+     "completion_tokens": 916,
+     "kosten_usd": 0.0055189,
+     "quota_tokens": 43954,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"rechnungsnummer\": \"RE-2026-00037\",\n  \"datum\": \"17.04.2026\",\n  \"ust_id\": \"DE000959644\",\n  \"iban\": \"DE90774550172834715934\",\n  \"netto\": \"107.230,91\",\n  \"brutto\": \"127.604,78\",\n  \"anzahl_positionen\": \"32\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_01",
+     "klasse": "handschrift",
+     "latenz_s": 5.1,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 572,
+     "kosten_usd": 0.00297557,
+     "quota_tokens": 18358,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n    \"kunde\": \"Monika Lange\",\n    \"datum\": \"27.04.2026\",\n    \"betrag\": \"128,09 EUR\",\n    \"telefon\": \"0171 86914 53\",\n    \"zweck\": \"Montage\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_02",
+     "klasse": "handschrift",
+     "latenz_s": 4.49,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 588,
+     "kosten_usd": 0.0030435699999999998,
+     "quota_tokens": 18577,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"kunde\": \"Norbert Köhler\",\n  \"datum\": \"14.04.2026\",\n  \"betrag\": \"768,09 EUR\",\n  \"telefon\": \"0176 4012073\",\n  \"zweck\": \"Reparatur\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_03",
+     "klasse": "handschrift",
+     "latenz_s": 12.97,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 1960,
+     "kosten_usd": 0.00887457,
+     "quota_tokens": 37387,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": false,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 4,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"kunde\": \"Anna Köhler\",\n  \"datum\": \"27.03.2026\",\n  \"betrag\": \"466 10 EUR\",\n  \"telefon\": \"01606168521\",\n  \"zweck\": \"Reparatur\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_04",
+     "klasse": "handschrift",
+     "latenz_s": 50.99,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 10605,
+     "kosten_usd": 0.04561582,
+     "quota_tokens": 155910,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Karin Sommer\",\n  \"datum\": \"02.08.2026\",\n  \"betrag\": \"319,59 EUR\",\n  \"telefon\": \"01 60 928 025 7\",\n  \"zweck\": \"Beratung\"\n}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_05",
+     "klasse": "handschrift",
+     "latenz_s": 4.13,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 612,
+     "kosten_usd": 0.00314557,
+     "quota_tokens": 18906,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"kunde\": \"Hans Hartmann\",\n  \"datum\": \"17.11.2026\",\n  \"betrag\": \"373,77 EUR\",\n  \"telefon\": \"0172 891 4729\",\n  \"zweck\": \"Gutschrift\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_06",
+     "klasse": "handschrift",
+     "latenz_s": 4.5,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 607,
+     "kosten_usd": 0.00312432,
+     "quota_tokens": 18838,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"kunde\": \"Dieter Sommer\",\n  \"datum\": \"19.12.2026\",\n  \"betrag\": \"465,53 EUR\",\n  \"telefon\": \"01 60 88 98 173\",\n  \"zweck\": \"Beratung\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_07",
+     "klasse": "handschrift",
+     "latenz_s": 3.03,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 444,
+     "kosten_usd": 0.00243157,
+     "quota_tokens": 16603,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"kunde\": \"Dieter Vogel\",\n  \"datum\": \"13.12.2026\",\n  \"betrag\": \"312,59 EUR\",\n  \"telefon\": \"0171 1178209\",\n  \"zweck\": \"Gutschrift\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_08",
+     "klasse": "handschrift",
+     "latenz_s": 4.47,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 678,
+     "kosten_usd": 0.00342607,
+     "quota_tokens": 19811,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"kunde\": \"Elke Müller\",\n  \"datum\": \"10.11.2026\",\n  \"betrag\": \"806,33 EUR\",\n  \"telefon\": \"0171 2019639\",\n  \"zweck\": \"Gutschrift\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_09",
+     "klasse": "handschrift",
+     "latenz_s": 3.63,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 545,
+     "kosten_usd": 0.00286082,
+     "quota_tokens": 17988,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"kunde\": \"Hans Fuchs\",\n  \"datum\": \"01.12.2026\",\n  \"betrag\": \"582,11 EUR\",\n  \"telefon\": \"0176 7504592\",\n  \"zweck\": \"Beratung\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_10",
+     "klasse": "handschrift",
+     "latenz_s": 5.79,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 767,
+     "completion_tokens": 885,
+     "kosten_usd": 0.00430582,
+     "quota_tokens": 22649,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"kunde\": \"Monika Heller\",\n  \"datum\": \"07.03.2026\",\n  \"betrag\": \"525,90 EUR\",\n  \"telefon\": \"0172 5659846\",\n  \"zweck\": \"Lieferung\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_01",
+     "klasse": "multipage",
+     "latenz_s": 14.21,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 2578,
+     "kosten_usd": 0.013472739999999999,
+     "quota_tokens": 83933,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-230670\",\n  \"partei_a\": \"Wiese Metallwaren GmbH\",\n  \"partei_b\": \"Ackermann Verpackungen GmbH\",\n  \"laufzeit_monate\": 24,\n  \"kuendigungsfrist_wochen\": 6,\n  \"monatspreis\": \"558,00\",\n  \"gesamtsumme\": \"13.392,00\",\n  \"datum\": \"23.06.2026\",\n  \"ort\": \"Köln\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_02",
+     "klasse": "multipage",
+     "latenz_s": 31.12,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 5822,
+     "kosten_usd": 0.027259739999999998,
+     "quota_tokens": 128408,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-724170\",\n  \"partei_a\": \"Lange Maschinenbau GmbH\",\n  \"partei_b\": \"Kruse Elektrogroßhandel GmbH\",\n  \"laufzeit_monate\": 24,\n  \"kuendigungsfrist_wochen\": 4,\n  \"monatspreis\": \"766,00\",\n  \"gesamtsumme\": \"18.384,00\",\n  \"datum\": \"08.11.2026\",\n  \"ort\": \"Stuttgart\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_03",
+     "klasse": "multipage",
+     "latenz_s": 31.63,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 5728,
+     "kosten_usd": 0.02686024,
+     "quota_tokens": 127119,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-924794\",\n  \"partei_a\": \"Schäfer Elektrogroßhandel GmbH\",\n  \"partei_b\": \"Hartmann Werkzeughandel GmbH\",\n  \"laufzeit_monate\": \"48\",\n  \"kuendigungsfrist_wochen\": \"6\",\n  \"monatspreis\": \"159,00\",\n  \"gesamtsumme\": \"7.632,00\",\n  \"datum\": \"09.05.2026\",\n  \"ort\": \"München\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_04",
+     "klasse": "multipage",
+     "latenz_s": 16.7,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 2791,
+     "kosten_usd": 0.01437799,
+     "quota_tokens": 86853,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-695758\",\n  \"partei_a\": \"Müller Maschinenbau GmbH\",\n  \"partei_b\": \"Wiese Werkzeughandel GmbH\",\n  \"laufzeit_monate\": 36,\n  \"kuendigungsfrist_wochen\": 6,\n  \"monatspreis\": \"520,00\",\n  \"gesamtsumme\": \"18.720,00\",\n  \"datum\": \"27.08.2026\",\n  \"ort\": \"Hamburg\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_05",
+     "klasse": "multipage",
+     "latenz_s": 10.6,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 1800,
+     "kosten_usd": 0.01016624,
+     "quota_tokens": 73266,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"vertragsnummer\": \"VT-112572\",\n  \"partei_a\": \"Fuchs Verpackungen GmbH\",\n  \"partei_b\": \"Köhler Gartenbedarf GmbH\",\n  \"laufzeit_monate\": \"48\",\n  \"kuendigungsfrist_wochen\": \"8\",\n  \"monatspreis\": \"180,00\",\n  \"gesamtsumme\": \"8.640,00\",\n  \"datum\": \"25.09.2026\",\n  \"ort\": \"Köln\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_06",
+     "klasse": "multipage",
+     "latenz_s": 12.12,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 1930,
+     "kosten_usd": 0.01071874,
+     "quota_tokens": 75049,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-450328\",\n  \"partei_a\": \"Schäfer Werkzeughandel GmbH\",\n  \"partei_b\": \"Berger Baustoffe GmbH\",\n  \"laufzeit_monate\": \"24\",\n  \"kuendigungsfrist_wochen\": \"4\",\n  \"monatspreis\": \"862,00\",\n  \"gesamtsumme\": \"20.688,00\",\n  \"datum\": \"05.08.2026\",\n  \"ort\": \"Hamburg\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_07",
+     "klasse": "multipage",
+     "latenz_s": 12.23,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 2365,
+     "kosten_usd": 0.012567489999999999,
+     "quota_tokens": 81012,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-184784\",\n  \"partei_a\": \"Pohl Werkzeughandel GmbH\",\n  \"partei_b\": \"Brandt Werkzeughandel GmbH\",\n  \"laufzeit_monate\": 24,\n  \"kuendigungsfrist_wochen\": 8,\n  \"monatspreis\": \"509,00\",\n  \"gesamtsumme\": \"12.216,00\",\n  \"datum\": \"08.06.2026\",\n  \"ort\": \"Erfurt\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_08",
+     "klasse": "multipage",
+     "latenz_s": 31.99,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 5861,
+     "kosten_usd": 0.02742549,
+     "quota_tokens": 128943,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-031512\",\n  \"partei_a\": \"Brandt Sanitärtechnik GmbH\",\n  \"partei_b\": \"Ackermann Bürobedarf GmbH\",\n  \"laufzeit_monate\": \"18\",\n  \"kuendigungsfrist_wochen\": \"8\",\n  \"monatspreis\": \"543,00\",\n  \"gesamtsumme\": \"9.774,00\",\n  \"datum\": \"10.10.2026\",\n  \"ort\": \"Hannover\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_09",
+     "klasse": "multipage",
+     "latenz_s": 37.98,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 6219,
+     "kosten_usd": 0.02894699,
+     "quota_tokens": 133851,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n{\n  \"vertragsnummer\": \"VT-367298\",\n  \"partei_a\": \"Sommer Gartenbedarf GmbH\",\n  \"partei_b\": \"Wiese Werkzeughandel GmbH\",\n  \"laufzeit_monate\": 18,\n  \"kuendigungsfrist_wochen\": 4,\n  \"monatspreis\": \"488,00\",\n  \"gesamtsumme\": \"8.784,00\",\n  \"datum\": \"25.12.2026\",\n  \"ort\": \"Dresden\"\n}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_10",
+     "klasse": "multipage",
+     "latenz_s": 10.11,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3544,
+     "completion_tokens": 1655,
+     "kosten_usd": 0.00954999,
+     "quota_tokens": 71278,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\n  \"vertragsnummer\": \"VT-872091\",\n  \"partei_a\": \"Hartmann Elektrogroßhandel GmbH\",\n  \"partei_b\": \"Ackermann Sanitärtechnik GmbH\",\n  \"laufzeit_monate\": \"18\",\n  \"kuendigungsfrist_wochen\": \"4\",\n  \"monatspreis\": \"564,00\",\n  \"gesamtsumme\": \"10.152,00\",\n  \"datum\": \"26.08.2026\",\n  \"ort\": \"Stuttgart\"\n}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_01",
+     "klasse": "zaehlen",
+     "latenz_s": 2.33,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 287,
+     "kosten_usd": 0.0017557999999999999,
+     "quota_tokens": 14286,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 7}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_02",
+     "klasse": "zaehlen",
+     "latenz_s": 23.31,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 5173,
+     "kosten_usd": 0.0225213,
+     "quota_tokens": 81273,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 28}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_03",
+     "klasse": "zaehlen",
+     "latenz_s": 14.68,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 2744,
+     "kosten_usd": 0.01219805,
+     "quota_tokens": 47971,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 22}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_04",
+     "klasse": "zaehlen",
+     "latenz_s": 3.66,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 728,
+     "kosten_usd": 0.00363005,
+     "quota_tokens": 20332,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 11}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_05",
+     "klasse": "zaehlen",
+     "latenz_s": 17.36,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 3778,
+     "kosten_usd": 0.01659255,
+     "quota_tokens": 62147,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 26}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_06",
+     "klasse": "zaehlen",
+     "latenz_s": 16.9,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 4292,
+     "kosten_usd": 0.01877705,
+     "quota_tokens": 69194,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 28}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_07",
+     "klasse": "zaehlen",
+     "latenz_s": 12.61,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 3083,
+     "kosten_usd": 0.0136388,
+     "quota_tokens": 52619,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 22}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_08",
+     "klasse": "zaehlen",
+     "latenz_s": 7.95,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 1421,
+     "kosten_usd": 0.0065753,
+     "quota_tokens": 29833,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 14}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_09",
+     "klasse": "zaehlen",
+     "latenz_s": 26.57,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 2850,
+     "kosten_usd": 0.01264855,
+     "quota_tokens": 49425,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 27}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_10",
+     "klasse": "zaehlen",
+     "latenz_s": 2.16,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 755,
+     "completion_tokens": 254,
+     "kosten_usd": 0.0016155499999999999,
+     "quota_tokens": 13833,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "\n\n```json\n{\"anzahl\": 4}\n```"
+    }
+   ],
+   "aggregat": {
+    "beleg_dicht": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 1.0,
+     "treffer": 70,
+     "felder_gesamt": 70,
+     "latenz_p50_s": 5.87,
+     "latenz_p95_s": 6.25,
+     "latenz_mittel_s": 5.61,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 22900,
+     "completion_tokens": 9093,
+     "kosten_usd": 0.0549,
+     "quota_tokens": 438623
+    },
+    "handschrift": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.98,
+     "treffer": 49,
+     "felder_gesamt": 50,
+     "latenz_p50_s": 4.49,
+     "latenz_p95_s": 50.99,
+     "latenz_mittel_s": 9.91,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 7670,
+     "completion_tokens": 17496,
+     "kosten_usd": 0.0798,
+     "quota_tokens": 345027
+    },
+    "multipage": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 1.0,
+     "treffer": 90,
+     "felder_gesamt": 90,
+     "latenz_p50_s": 14.21,
+     "latenz_p95_s": 37.98,
+     "latenz_mittel_s": 20.87,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 35440,
+     "completion_tokens": 36749,
+     "kosten_usd": 0.18135,
+     "quota_tokens": 989712
+    },
+    "zaehlen": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 1.0,
+     "treffer": 10,
+     "felder_gesamt": 10,
+     "latenz_p50_s": 12.61,
+     "latenz_p95_s": 26.57,
+     "latenz_mittel_s": 12.75,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 7550,
+     "completion_tokens": 24610,
+     "kosten_usd": 0.10995,
+     "quota_tokens": 440913,
+     "mittlere_abweichung": 0.0,
+     "exakt": 10,
+     "innerhalb_1": 10
+    },
+    "_gesamt": {
+     "faelle": 40,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.9955,
+     "treffer": 219,
+     "felder_gesamt": 220,
+     "latenz_p50_s": 6.03,
+     "latenz_p95_s": 31.99,
+     "latenz_mittel_s": 12.29,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 73560,
+     "completion_tokens": 87948,
+     "kosten_usd": 0.42601,
+     "quota_tokens": 2214275
+    }
+   }
+  },
+  "ovh/qwen3-vl-30b-a3b": {
+   "messungen": [
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_01",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.83,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-92362\", \"datum\": \"03.02.2026\", \"ust_id\": \"DE367817420\", \"iban\": \"DE17053399933243176794\", \"netto\": \"101.670,43\", \"brutto\": \"120.987,81\", \"anzahl_positionen\": \"33\"}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_02",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.28,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-74012\", \"datum\": \"16.01.2026\", \"ust_id\": \"DE637061496\", \"iban\": \"DE75497742114042399764\", \"netto\": \"132.161,99\", \"brutto\": \"157.272,77\", \"anzahl_positionen\": \"34\"}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_03",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.12,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-11318\", \"datum\": \"15.03.2026\", \"ust_id\": \"DE487658179\", \"iban\": \"DE10491262870882413945\", \"netto\": \"158.111,30\", \"brutto\": \"188.152,45\", \"anzahl_positionen\": \"31\"}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_04",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.35,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-99328\", \"datum\": \"16.06.2026\", \"ust_id\": \"DE603109557\", \"iban\": \"DE07487138469783007376\", \"netto\": \"174.493,94\", \"brutto\": \"207.647,79\", \"anzahl_positionen\": \"34\"}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_05",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.29,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-97042\", \"datum\": \"25.12.2026\", \"ust_id\": \"DE887260027\", \"iban\": \"DE61355027171834503514\", \"netto\": \"194.643,63\", \"brutto\": \"231.625,92\", \"anzahl_positionen\": \"38\"}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_06",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.26,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-98823\", \"datum\": \"01.09.2026\", \"ust_id\": \"DE885383460\", \"iban\": \"DE46565457918980473020\", \"netto\": \"130.477,41\", \"brutto\": \"155.268,12\", \"anzahl_positionen\": \"30\"}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_07",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.21,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-96146\", \"datum\": \"09.10.2026\", \"ust_id\": \"DE780655085\", \"iban\": \"DE09853057434877094394\", \"netto\": \"152.602,22\", \"brutto\": \"181.596,64\", \"anzahl_positionen\": \"32\"}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_08",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.22,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-29362\", \"datum\": \"21.03.2026\", \"ust_id\": \"DE561843905\", \"iban\": \"DE92216202100770651296\", \"netto\": \"105.308,60\", \"brutto\": \"125.317,23\", \"anzahl_positionen\": \"32\"}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_09",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.35,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-65056\", \"datum\": \"26.03.2026\", \"ust_id\": \"DE213202963\", \"iban\": \"DE38281130870496192885\", \"netto\": \"131.144,19\", \"brutto\": \"156.061,59\", \"anzahl_positionen\": \"38\"}"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_10",
+     "klasse": "beleg_dicht",
+     "latenz_s": 2.1,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 2314,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 2434,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "{\"rechnungsnummer\": \"RE-2026-00037\", \"datum\": \"17.04.2026\", \"ust_id\": \"DE000959644\", \"iban\": \"DE90774550172834715934\", \"netto\": \"107.230,91\", \"brutto\": \"127.604,78\", \"anzahl_positionen\": \"32\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_01",
+     "klasse": "handschrift",
+     "latenz_s": 1.8,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 65,
+     "kosten_usd": null,
+     "quota_tokens": 837,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Monika Lange\", \"datum\": \"27.04.2026\", \"betrag\": \"128,09 EUR\", \"telefon\": \"0171 8691453\", \"zweck\": \"Montage\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_02",
+     "klasse": "handschrift",
+     "latenz_s": 1.91,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 68,
+     "kosten_usd": null,
+     "quota_tokens": 840,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Norbert Köhler\", \"datum\": \"14.04.2026\", \"betrag\": \"768,09 EUR\", \"telefon\": \"0176 4012073\", \"zweck\": \"Reparatur\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_03",
+     "klasse": "handschrift",
+     "latenz_s": 1.73,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 67,
+     "kosten_usd": null,
+     "quota_tokens": 839,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": false,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 4,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Anna Köhler\", \"datum\": \"27.03.2026\", \"betrag\": \"466 10 EUR\", \"telefon\": \"0160 6168521\", \"zweck\": \"Reparatur\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_04",
+     "klasse": "handschrift",
+     "latenz_s": 1.76,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 65,
+     "kosten_usd": null,
+     "quota_tokens": 837,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Karin Sommer\", \"datum\": \"02.08.2026\", \"betrag\": \"319,59 EUR\", \"telefon\": \"01609280257\", \"zweck\": \"Beratung\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_05",
+     "klasse": "handschrift",
+     "latenz_s": 1.73,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 67,
+     "kosten_usd": null,
+     "quota_tokens": 839,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Hans Hartmann\", \"datum\": \"17.11.2026\", \"betrag\": \"373,77 EUR\", \"telefon\": \"0172 8914729\", \"zweck\": \"Gutschrift\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_06",
+     "klasse": "handschrift",
+     "latenz_s": 1.72,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 69,
+     "kosten_usd": null,
+     "quota_tokens": 841,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Dieter Sommer\", \"datum\": \"19.12.2026\", \"betrag\": \"465,53 EUR\", \"telefon\": \"01 60 88 98 173\", \"zweck\": \"Beratung\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_07",
+     "klasse": "handschrift",
+     "latenz_s": 1.93,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 67,
+     "kosten_usd": null,
+     "quota_tokens": 839,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Dieter Vogel\", \"datum\": \"13.12.2026\", \"betrag\": \"312,59 EUR\", \"telefon\": \"0171 1178209\", \"zweck\": \"Gutschrift\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_08",
+     "klasse": "handschrift",
+     "latenz_s": 2.05,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 66,
+     "kosten_usd": null,
+     "quota_tokens": 838,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Elke Müller\", \"datum\": \"10.11.2026\", \"betrag\": \"806,33 EUR\", \"telefon\": \"0171 2019639\", \"zweck\": \"Gutschrift\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_09",
+     "klasse": "handschrift",
+     "latenz_s": 1.8,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 67,
+     "kosten_usd": null,
+     "quota_tokens": 839,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Hans Fuchs\", \"datum\": \"01.12.2026\", \"betrag\": \"582,11 EUR\", \"telefon\": \"0176 7504592\", \"zweck\": \"Beratung\"}"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_10",
+     "klasse": "handschrift",
+     "latenz_s": 1.66,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 772,
+     "completion_tokens": 66,
+     "kosten_usd": null,
+     "quota_tokens": 838,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "{\"kunde\": \"Monika Heller\", \"datum\": \"07.03.2026\", \"betrag\": \"525,90 EUR\", \"telefon\": \"0172 5659846\", \"zweck\": \"Lieferung\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_01",
+     "klasse": "multipage",
+     "latenz_s": 2.61,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 121,
+     "kosten_usd": null,
+     "quota_tokens": 3689,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-230670\", \"partei_a\": \"Wiese Metallwaren GmbH\", \"partei_b\": \"Ackermann Verpackungen GmbH\", \"laufzeit_monate\": 24, \"kuendigungsfrist_wochen\": 6, \"monatspreis\": \"558,00\", \"gesamtsumme\": \"13.392,00\", \"datum\": \"23.06.2026\", \"ort\": \"Köln\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_02",
+     "klasse": "multipage",
+     "latenz_s": 2.71,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 125,
+     "kosten_usd": null,
+     "quota_tokens": 3693,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-724170\", \"partei_a\": \"Lange Maschinenbau GmbH\", \"partei_b\": \"Kruse Elektrogroßhandel GmbH\", \"laufzeit_monate\": \"24\", \"kuendigungsfrist_wochen\": \"4\", \"monatspreis\": \"766,00\", \"gesamtsumme\": \"18.384,00\", \"datum\": \"08.11.2026\", \"ort\": \"Stuttgart\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_03",
+     "klasse": "multipage",
+     "latenz_s": 2.7,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 125,
+     "kosten_usd": null,
+     "quota_tokens": 3693,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-924794\", \"partei_a\": \"Schäfer Elektrogroßhandel GmbH\", \"partei_b\": \"Hartmann Werkzeughandel GmbH\", \"laufzeit_monate\": \"48\", \"kuendigungsfrist_wochen\": \"6\", \"monatspreis\": \"159,00\", \"gesamtsumme\": \"7.632,00\", \"datum\": \"09.05.2026\", \"ort\": \"München\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_04",
+     "klasse": "multipage",
+     "latenz_s": 2.72,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 122,
+     "kosten_usd": null,
+     "quota_tokens": 3690,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-695758\", \"partei_a\": \"Müller Maschinenbau GmbH\", \"partei_b\": \"Wiese Werkzeughandel GmbH\", \"laufzeit_monate\": \"36\", \"kuendigungsfrist_wochen\": \"6\", \"monatspreis\": \"520,00\", \"gesamtsumme\": \"18.720,00\", \"datum\": \"27.08.2026\", \"ort\": \"Hamburg\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_05",
+     "klasse": "multipage",
+     "latenz_s": 2.68,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 120,
+     "kosten_usd": null,
+     "quota_tokens": 3688,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-112572\", \"partei_a\": \"Fuchs Verpackungen GmbH\", \"partei_b\": \"Köhler Gartenbedarf GmbH\", \"laufzeit_monate\": \"48\", \"kuendigungsfrist_wochen\": \"8\", \"monatspreis\": \"180,00\", \"gesamtsumme\": \"8.640,00\", \"datum\": \"25.09.2026\", \"ort\": \"Köln\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_06",
+     "klasse": "multipage",
+     "latenz_s": 2.82,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 122,
+     "kosten_usd": null,
+     "quota_tokens": 3690,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-450328\", \"partei_a\": \"Schäfer Werkzeughandel GmbH\", \"partei_b\": \"Berger Baustoffe GmbH\", \"laufzeit_monate\": \"24\", \"kuendigungsfrist_wochen\": \"4\", \"monatspreis\": \"862,00\", \"gesamtsumme\": \"20.688,00\", \"datum\": \"05.08.2026\", \"ort\": \"Hamburg\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_07",
+     "klasse": "multipage",
+     "latenz_s": 2.59,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 122,
+     "kosten_usd": null,
+     "quota_tokens": 3690,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-184784\", \"partei_a\": \"Pohl Werkzeughandel GmbH\", \"partei_b\": \"Brandt Werkzeughandel GmbH\", \"laufzeit_monate\": \"24\", \"kuendigungsfrist_wochen\": \"8\", \"monatspreis\": \"509,00\", \"gesamtsumme\": \"12.216,00\", \"datum\": \"08.06.2026\", \"ort\": \"Erfurt\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_08",
+     "klasse": "multipage",
+     "latenz_s": 2.82,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 123,
+     "kosten_usd": null,
+     "quota_tokens": 3691,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": false,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 8,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-031512\", \"partei_a\": \"Brandt Sanitärtechnik GmbH\", \"partei_b\": \"Ackermaun Bürobedarf GmbH\", \"laufzeit_monate\": \"18\", \"kuendigungsfrist_wochen\": \"8\", \"monatspreis\": \"543,00\", \"gesamtsumme\": \"9.774,00\", \"datum\": \"10.10.2026\", \"ort\": \"Hannover\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_09",
+     "klasse": "multipage",
+     "latenz_s": 2.48,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 119,
+     "kosten_usd": null,
+     "quota_tokens": 3687,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-367298\", \"partei_a\": \"Sommer Gartenbedarf GmbH\", \"partei_b\": \"Wiese Werkzeughandel GmbH\", \"laufzeit_monate\": \"18\", \"kuendigungsfrist_wochen\": \"4\", \"monatspreis\": \"488,00\", \"gesamtsumme\": \"8.784,00\", \"datum\": \"25.12.2026\", \"ort\": \"Dresden\"}"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_10",
+     "klasse": "multipage",
+     "latenz_s": 2.73,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 3568,
+     "completion_tokens": 127,
+     "kosten_usd": null,
+     "quota_tokens": 3695,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "{\"vertragsnummer\": \"VT-872091\", \"partei_a\": \"Hartmann Elektrogroßhandel GmbH\", \"partei_b\": \"Ackermann Sanitärtechnik GmbH\", \"laufzeit_monate\": \"18\", \"kuendigungsfrist_wochen\": \"4\", \"monatspreis\": \"564,00\", \"gesamtsumme\": \"10.152,00\", \"datum\": \"26.08.2026\", \"ort\": \"Stuttgart\"}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_01",
+     "klasse": "zaehlen",
+     "latenz_s": 1.39,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 8,
+     "kosten_usd": null,
+     "quota_tokens": 762,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 7}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_02",
+     "klasse": "zaehlen",
+     "latenz_s": 1.23,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 9,
+     "kosten_usd": null,
+     "quota_tokens": 763,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": false
+      },
+      "treffer": 0,
+      "gesamt": 1,
+      "zaehl_abweichung": 3.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 25}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_03",
+     "klasse": "zaehlen",
+     "latenz_s": 1.6,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 9,
+     "kosten_usd": null,
+     "quota_tokens": 763,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": false
+      },
+      "treffer": 0,
+      "gesamt": 1,
+      "zaehl_abweichung": 2.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 20}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_04",
+     "klasse": "zaehlen",
+     "latenz_s": 1.34,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 9,
+     "kosten_usd": null,
+     "quota_tokens": 763,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": false
+      },
+      "treffer": 0,
+      "gesamt": 1,
+      "zaehl_abweichung": 1.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 12}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_05",
+     "klasse": "zaehlen",
+     "latenz_s": 1.5,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 9,
+     "kosten_usd": null,
+     "quota_tokens": 763,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": false
+      },
+      "treffer": 0,
+      "gesamt": 1,
+      "zaehl_abweichung": 2.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 24}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_06",
+     "klasse": "zaehlen",
+     "latenz_s": 1.33,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 9,
+     "kosten_usd": null,
+     "quota_tokens": 763,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": false
+      },
+      "treffer": 0,
+      "gesamt": 1,
+      "zaehl_abweichung": 3.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 25}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_07",
+     "klasse": "zaehlen",
+     "latenz_s": 1.34,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 9,
+     "kosten_usd": null,
+     "quota_tokens": 763,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": false
+      },
+      "treffer": 0,
+      "gesamt": 1,
+      "zaehl_abweichung": 2.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 20}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_08",
+     "klasse": "zaehlen",
+     "latenz_s": 1.3,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 9,
+     "kosten_usd": null,
+     "quota_tokens": 763,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 14}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_09",
+     "klasse": "zaehlen",
+     "latenz_s": 1.5,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 9,
+     "kosten_usd": null,
+     "quota_tokens": 763,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": false
+      },
+      "treffer": 0,
+      "gesamt": 1,
+      "zaehl_abweichung": 2.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 25}"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_10",
+     "klasse": "zaehlen",
+     "latenz_s": 1.42,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 754,
+     "completion_tokens": 8,
+     "kosten_usd": null,
+     "quota_tokens": 762,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "{\"anzahl\": 4}"
+    }
+   ],
+   "aggregat": {
+    "beleg_dicht": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 1.0,
+     "treffer": 70,
+     "felder_gesamt": 70,
+     "latenz_p50_s": 2.26,
+     "latenz_p95_s": 2.83,
+     "latenz_mittel_s": 2.3,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 23140,
+     "completion_tokens": 1200,
+     "kosten_usd": 0,
+     "quota_tokens": 24340
+    },
+    "handschrift": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.98,
+     "treffer": 49,
+     "felder_gesamt": 50,
+     "latenz_p50_s": 1.76,
+     "latenz_p95_s": 2.05,
+     "latenz_mittel_s": 1.81,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 7720,
+     "completion_tokens": 667,
+     "kosten_usd": 0,
+     "quota_tokens": 8387
+    },
+    "multipage": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.9889,
+     "treffer": 89,
+     "felder_gesamt": 90,
+     "latenz_p50_s": 2.7,
+     "latenz_p95_s": 2.82,
+     "latenz_mittel_s": 2.69,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 35680,
+     "completion_tokens": 1226,
+     "kosten_usd": 0,
+     "quota_tokens": 36906
+    },
+    "zaehlen": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.3,
+     "treffer": 3,
+     "felder_gesamt": 10,
+     "latenz_p50_s": 1.34,
+     "latenz_p95_s": 1.6,
+     "latenz_mittel_s": 1.4,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 7540,
+     "completion_tokens": 88,
+     "kosten_usd": 0,
+     "quota_tokens": 7628,
+     "mittlere_abweichung": 1.5,
+     "exakt": 3,
+     "innerhalb_1": 4
+    },
+    "_gesamt": {
+     "faelle": 40,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.9591,
+     "treffer": 211,
+     "felder_gesamt": 220,
+     "latenz_p50_s": 2.05,
+     "latenz_p95_s": 2.82,
+     "latenz_mittel_s": 2.05,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 74080,
+     "completion_tokens": 3181,
+     "kosten_usd": 0,
+     "quota_tokens": 77261
+    }
+   }
+  },
+  "ovh/gemma-4-26b-a4b": {
+   "messungen": [
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_01",
+     "klasse": "beleg_dicht",
+     "latenz_s": 13.24,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 1567,
+     "kosten_usd": null,
+     "quota_tokens": 1996,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-2026-92362\",\n  \"datum\": \"03.02.2026\",\n  \"ust_id\": \"DE367817420\",\n  \"iban\": \"DE17053399933243176794\",\n  \"netto\": \"101.670,43\",\n  \"brutto\": \"120.987,81\",\n  \"anzahl_positionen\": \"33\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_02",
+     "klasse": "beleg_dicht",
+     "latenz_s": 18.47,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 2342,
+     "kosten_usd": null,
+     "quota_tokens": 2771,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": false,
+       "ust_id": true,
+       "iban": false,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 5,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-2026-74012\",\n  \"datum\": \"16.01.2024\",\n  \"ust_id\": \"DE637061496\",\n  \"iban\": \"DE7944712042409739467\",\n  \"netto\": \"132.161,99\",\n  \"brutto\": \"157.272,77\",\n  \"anzahl_positionen\": \"34\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_03",
+     "klasse": "beleg_dicht",
+     "latenz_s": 16.26,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 2040,
+     "kosten_usd": null,
+     "quota_tokens": 2469,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": false,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 6,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-2026-11318\",\n  \"datum\": \"15.03.2026\",\n  \"ust_id\": \"DE487658179\",\n  \"iban\": \"DE10491262870882413945\",\n  \"netto\": \"158.111,10\",\n  \"brutto\": \"188.152,45\",\n  \"anzahl_positionen\": \"31\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_04",
+     "klasse": "beleg_dicht",
+     "latenz_s": 14.52,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 1920,
+     "kosten_usd": null,
+     "quota_tokens": 2349,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": false,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 6,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-2026-99328\",\n  \"datum\": \"16.06.2026\",\n  \"ust_id\": \"DE603109557\",\n  \"iban\": \"DE8704713843978300736\",\n  \"netto\": \"174.493,94\",\n  \"brutto\": \"207.647,79\",\n  \"anzahl_positionen\": \"34\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_05",
+     "klasse": "beleg_dicht",
+     "latenz_s": 15.95,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 1998,
+     "kosten_usd": null,
+     "quota_tokens": 2427,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": false,
+       "iban": false,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 5,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-2026-97042\",\n  \"datum\": \"25.12.2026\",\n  \"ust_id\": \"DE8872600227\",\n  \"iban\": \"DE6135502171583410355\",\n  \"netto\": \"194.643,63\",\n  \"brutto\": \"231.625,92\",\n  \"anzahl_positionen\": \"38\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_06",
+     "klasse": "beleg_dicht",
+     "latenz_s": 14.57,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 1973,
+     "kosten_usd": null,
+     "quota_tokens": 2402,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": true,
+       "iban": true,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 7,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-2026-98823\",\n  \"datum\": \"01.09.2026\",\n  \"ust_id\": \"DE885383460\",\n  \"iban\": \"DE46565457918980473020\",\n  \"netto\": \"130.477,41\",\n  \"brutto\": \"155.268,12\",\n  \"anzahl_positionen\": \"30\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_07",
+     "klasse": "beleg_dicht",
+     "latenz_s": 14.1,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 1898,
+     "kosten_usd": null,
+     "quota_tokens": 2327,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": false,
+       "iban": false,
+       "netto": false,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 4,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-2026-96146\",\n  \"datum\": \"09.10.2026\",\n  \"ust_id\": \"DE7806550585\",\n  \"iban\": \"DE89053054730877994304\",\n  \"netto\": \"152.602,66\",\n  \"brutto\": \"181.596,64\",\n  \"anzahl_positionen\": \"32\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_08",
+     "klasse": "beleg_dicht",
+     "latenz_s": 13.67,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 1852,
+     "kosten_usd": null,
+     "quota_tokens": 2281,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": false,
+       "datum": true,
+       "ust_id": false,
+       "iban": false,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 4,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-20-29362\",\n  \"datum\": \"21.03.2026\",\n  \"ust_id\": \"DE518493055\",\n  \"iban\": \"DE921262071006705612\",\n  \"netto\": \"105.308,60\",\n  \"brutto\": \"125.317,23\",\n  \"anzahl_positionen\": \"32\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_09",
+     "klasse": "beleg_dicht",
+     "latenz_s": 22.77,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 3136,
+     "kosten_usd": null,
+     "quota_tokens": 3565,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": true,
+       "datum": true,
+       "ust_id": false,
+       "iban": false,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 5,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-2026-65056\",\n  \"datum\": \"26.03.2026\",\n  \"ust_id\": \"DE212302963\",\n  \"iban\": \"DE883123007934961825\",\n  \"netto\": \"131.144,19\",\n  \"brutto\": \"156.061,59\",\n  \"anzahl_positionen\": \"38\"\n}\n```"
+    },
+    {
+     "felder_soll": 7,
+     "fall": "beleg_dicht_10",
+     "klasse": "beleg_dicht",
+     "latenz_s": 13.53,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 429,
+     "completion_tokens": 1698,
+     "kosten_usd": null,
+     "quota_tokens": 2127,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "rechnungsnummer": false,
+       "datum": true,
+       "ust_id": true,
+       "iban": false,
+       "netto": true,
+       "brutto": true,
+       "anzahl_positionen": true
+      },
+      "treffer": 5,
+      "gesamt": 7
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"rechnungsnummer\": \"RE-2026-0037\",\n  \"datum\": \"17.04.2026\",\n  \"ust_id\": \"DE000959644\",\n  \"iban\": \"DE90774550172434715934\",\n  \"netto\": \"107.230,91\",\n  \"brutto\": \"127.604,78\",\n  \"anzahl_positionen\": \"32\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_01",
+     "klasse": "handschrift",
+     "latenz_s": 5.64,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 634,
+     "kosten_usd": null,
+     "quota_tokens": 1005,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Monika Lange\",\n  \"datum\": \"27.04.2026\",\n  \"betrag\": \"128,09 EUR\",\n  \"telefon\": \"0171 8691453\",\n  \"zweck\": \"Montage\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_02",
+     "klasse": "handschrift",
+     "latenz_s": 5.75,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 636,
+     "kosten_usd": null,
+     "quota_tokens": 1007,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Norbert Köhler\",\n  \"datum\": \"14.04.2026\",\n  \"betrag\": \"768,09 EUR\",\n  \"telefon\": \"0176 4012073\",\n  \"zweck\": \"Reparatur\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_03",
+     "klasse": "handschrift",
+     "latenz_s": 5.56,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 621,
+     "kosten_usd": null,
+     "quota_tokens": 992,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": false,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 4,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Anna Köhler\",\n  \"datum\": \"27.03.2026\",\n  \"betrag\": \"466 10 EUR\",\n  \"telefon\": \"01606168521\",\n  \"zweck\": \"Reparatur\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_04",
+     "klasse": "handschrift",
+     "latenz_s": 5.71,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 573,
+     "kosten_usd": null,
+     "quota_tokens": 944,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Karin Sommer\",\n  \"datum\": \"02.08.2026\",\n  \"betrag\": \"319,59 EUR\",\n  \"telefon\": \"01 60 928 0257\",\n  \"zweck\": \"Beratung\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_05",
+     "klasse": "handschrift",
+     "latenz_s": 5.75,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 631,
+     "kosten_usd": null,
+     "quota_tokens": 1002,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Hans Hartmann\",\n  \"datum\": \"17.11.2026\",\n  \"betrag\": \"373,77 EUR\",\n  \"telefon\": \"0172 891 4729\",\n  \"zweck\": \"Gutschrift\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_06",
+     "klasse": "handschrift",
+     "latenz_s": 7.44,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 641,
+     "kosten_usd": null,
+     "quota_tokens": 1012,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Dieter Sommer\",\n  \"datum\": \"19.12.2026\",\n  \"betrag\": \"465,53 EUR\",\n  \"telefon\": \"01 60 88 98 173\",\n  \"zweck\": \"Beratung\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_07",
+     "klasse": "handschrift",
+     "latenz_s": 6.15,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 648,
+     "kosten_usd": null,
+     "quota_tokens": 1019,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Dieter Vogel\",\n  \"datum\": \"13.12.2026\",\n  \"betrag\": \"312,59 EUR\",\n  \"telefon\": \"0 171 1178 209\",\n  \"zweck\": \"Gutschrift\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_08",
+     "klasse": "handschrift",
+     "latenz_s": 6.2,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 627,
+     "kosten_usd": null,
+     "quota_tokens": 998,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Elke Müller\",\n  \"datum\": \"10.11.2026\",\n  \"betrag\": \"806,33 EUR\",\n  \"telefon\": \"0171 2019639\",\n  \"zweck\": \"Gutschrift\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_09",
+     "klasse": "handschrift",
+     "latenz_s": 5.95,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 611,
+     "kosten_usd": null,
+     "quota_tokens": 982,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Hans Fuchs\",\n  \"datum\": \"01.12.2026\",\n  \"betrag\": \"582,11 EUR\",\n  \"telefon\": \"0176 7504592\",\n  \"zweck\": \"Beratung\"\n}\n```"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "handschrift_10",
+     "klasse": "handschrift",
+     "latenz_s": 5.86,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 371,
+     "completion_tokens": 635,
+     "kosten_usd": null,
+     "quota_tokens": 1006,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "kunde": true,
+       "datum": true,
+       "betrag": true,
+       "telefon": true,
+       "zweck": true
+      },
+      "treffer": 5,
+      "gesamt": 5
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"kunde\": \"Monika Heller\",\n  \"datum\": \"07.03.2026\",\n  \"betrag\": \"525,90 EUR\",\n  \"telefon\": \"0172 5659846\",\n  \"zweck\": \"Lieferung\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_01",
+     "klasse": "multipage",
+     "latenz_s": 14.43,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 1868,
+     "kosten_usd": null,
+     "quota_tokens": 2867,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-230670\",\n  \"partei_a\": \"Wiese Metallwaren GmbH\",\n  \"partei_b\": \"Ackermann Verpackungen GmbH\",\n  \"laufzeit_monate\": 24,\n  \"kuendigungsfrist_wochen\": 6,\n  \"monatspreis\": \"558,00\",\n  \"gesamtsumme\": \"13.392,00\",\n  \"datum\": \"23.06.2026\",\n  \"ort\": \"Köln\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_02",
+     "klasse": "multipage",
+     "latenz_s": 18.43,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 2359,
+     "kosten_usd": null,
+     "quota_tokens": 3358,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": false,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 8,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-724170\",\n  \"partei_a\": \"Lange Maschinenbau GmbH\",\n  \"partei_b\": \"Kruse Elektrohandel GmbH\",\n  \"laufzeit_monate\": 24,\n  \"kuendigungsfrist_wochen\": 4,\n  \"monatspreis\": \"766,00\",\n  \"gesamtsumme\": \"18.384,00\",\n  \"datum\": \"08.11.2026\",\n  \"ort\": \"Stuttgart\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_03",
+     "klasse": "multipage",
+     "latenz_s": 17.56,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 2253,
+     "kosten_usd": null,
+     "quota_tokens": 3252,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-924794\",\n  \"partei_a\": \"Schäfer Elektrogroßhandel GmbH\",\n  \"partei_b\": \"Hartmann Werkzeughandel GmbH\",\n  \"laufzeit_monate\": 48,\n  \"kuendigungsfrist_wochen\": 6,\n  \"monatspreis\": \"159,00\",\n  \"gesamtsumme\": \"7.632,00\",\n  \"datum\": \"09.05.2026\",\n  \"ort\": \"München\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_04",
+     "klasse": "multipage",
+     "latenz_s": 17.86,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 2344,
+     "kosten_usd": null,
+     "quota_tokens": 3343,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-695758\",\n  \"partei_a\": \"Müller Maschinenbau GmbH\",\n  \"partei_b\": \"Wiese Werkzeughandel GmbH\",\n  \"laufzeit_monate\": 36,\n  \"kuendigungsfrist_wochen\": 6,\n  \"monatspreis\": \"520,00\",\n  \"gesamtsumme\": \"18.720,00\",\n  \"datum\": \"27.08.2026\",\n  \"ort\": \"Hamburg\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_05",
+     "klasse": "multipage",
+     "latenz_s": 14.21,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 1842,
+     "kosten_usd": null,
+     "quota_tokens": 2841,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-112572\",\n  \"partei_a\": \"Fuchs Verpackungen GmbH\",\n  \"partei_b\": \"Köhler Gartenbedarf GmbH\",\n  \"laufzeit_monate\": 48,\n  \"kuendigungsfrist_wochen\": 8,\n  \"monatspreis\": \"180,00\",\n  \"gesamtsumme\": \"8.640,00\",\n  \"datum\": \"25.09.2026\",\n  \"ort\": \"Köln\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_06",
+     "klasse": "multipage",
+     "latenz_s": 10.98,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 1202,
+     "kosten_usd": null,
+     "quota_tokens": 2201,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-450328\",\n  \"partei_a\": \"Schäfer Werkzeughandel GmbH\",\n  \"partei_b\": \"Berger Baustoffe GmbH\",\n  \"laufzeit_monate\": 24,\n  \"kuendigungsfrist_wochen\": 4,\n  \"monatspreis\": \"862,00\",\n  \"gesamtsumme\": \"20.688,00\",\n  \"datum\": \"05.08.2026\",\n  \"ort\": \"Hamburg\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_07",
+     "klasse": "multipage",
+     "latenz_s": 12.58,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 1404,
+     "kosten_usd": null,
+     "quota_tokens": 2403,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-184784\",\n  \"partei_a\": \"Pohl Werkzeughandel GmbH\",\n  \"partei_b\": \"Brandt Werkzeughandel GmbH\",\n  \"laufzeit_monate\": 24,\n  \"kuendigungsfrist_wochen\": 8,\n  \"monatspreis\": \"509,00\",\n  \"gesamtsumme\": \"12.216,00\",\n  \"datum\": \"08.06.2026\",\n  \"ort\": \"Erfurt\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_08",
+     "klasse": "multipage",
+     "latenz_s": 16.28,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 2050,
+     "kosten_usd": null,
+     "quota_tokens": 3049,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": false,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 8,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-031512\",\n  \"partei_a\": \"Brandt Sanitärtechnik GmbH\",\n  \"partei_b\": \"Ackermann Bürodarf GmbH\",\n  \"laufzeit_monate\": 18,\n  \"kuendigungsfrist_wochen\": 8,\n  \"monatspreis\": \"543,00\",\n  \"gesamtsumme\": \"9.774,00\",\n  \"datum\": \"10.10.2026\",\n  \"ort\": \"Hannover\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_09",
+     "klasse": "multipage",
+     "latenz_s": 11.45,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 1355,
+     "kosten_usd": null,
+     "quota_tokens": 2354,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-367298\",\n  \"partei_a\": \"Sommer Gartenbedarf GmbH\",\n  \"partei_b\": \"Wiese Werkzeughandel GmbH\",\n  \"laufzeit_monate\": 18,\n  \"kuendigungsfrist_wochen\": 4,\n  \"monatspreis\": \"488,00\",\n  \"gesamtsumme\": \"8.784,00\",\n  \"datum\": \"25.12.2026\",\n  \"ort\": \"Dresden\"\n}\n```"
+    },
+    {
+     "felder_soll": 9,
+     "fall": "multipage_10",
+     "klasse": "multipage",
+     "latenz_s": 11.83,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 999,
+     "completion_tokens": 1372,
+     "kosten_usd": null,
+     "quota_tokens": 2371,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "vertragsnummer": true,
+       "partei_a": true,
+       "partei_b": true,
+       "laufzeit_monate": true,
+       "kuendigungsfrist_wochen": true,
+       "monatspreis": true,
+       "gesamtsumme": true,
+       "datum": true,
+       "ort": true
+      },
+      "treffer": 9,
+      "gesamt": 9
+     },
+     "antwort_gekuerzt": "```json\n{\n  \"vertragsnummer\": \"VT-872091\",\n  \"partei_a\": \"Hartmann Elektrogroßhandel GmbH\",\n  \"partei_b\": \"Ackermann Sanitärtechnik GmbH\",\n  \"laufzeit_monate\": 18,\n  \"kuendigungsfrist_wochen\": 4,\n  \"monatspreis\": \"564,00\",\n  \"gesamtsumme\": \"10.152,00\",\n  \"datum\": \"26.08.2026\",\n  \"ort\": \"Stuttgart\"\n}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_01",
+     "klasse": "zaehlen",
+     "latenz_s": 3.35,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 299,
+     "kosten_usd": null,
+     "quota_tokens": 614,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 7}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_02",
+     "klasse": "zaehlen",
+     "latenz_s": 10.79,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 1406,
+     "kosten_usd": null,
+     "quota_tokens": 1721,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 28}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_03",
+     "klasse": "zaehlen",
+     "latenz_s": 11.71,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 1533,
+     "kosten_usd": null,
+     "quota_tokens": 1848,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 22}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_04",
+     "klasse": "zaehlen",
+     "latenz_s": 7.82,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 970,
+     "kosten_usd": null,
+     "quota_tokens": 1285,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 11}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_05",
+     "klasse": "zaehlen",
+     "latenz_s": 12.65,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 1556,
+     "kosten_usd": null,
+     "quota_tokens": 1871,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 26}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_06",
+     "klasse": "zaehlen",
+     "latenz_s": 10.51,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 1234,
+     "kosten_usd": null,
+     "quota_tokens": 1549,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 28}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_07",
+     "klasse": "zaehlen",
+     "latenz_s": 7.85,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 970,
+     "kosten_usd": null,
+     "quota_tokens": 1285,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 22}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_08",
+     "klasse": "zaehlen",
+     "latenz_s": 6.16,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 733,
+     "kosten_usd": null,
+     "quota_tokens": 1048,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 14}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_09",
+     "klasse": "zaehlen",
+     "latenz_s": 14.73,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 1802,
+     "kosten_usd": null,
+     "quota_tokens": 2117,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 27}\n```"
+    },
+    {
+     "felder_soll": 1,
+     "fall": "zaehlen_10",
+     "klasse": "zaehlen",
+     "latenz_s": 2.6,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 315,
+     "completion_tokens": 192,
+     "kosten_usd": null,
+     "quota_tokens": 507,
+     "bewertung": {
+      "json_ok": true,
+      "felder": {
+       "anzahl": true
+      },
+      "treffer": 1,
+      "gesamt": 1,
+      "zaehl_abweichung": 0.0
+     },
+     "antwort_gekuerzt": "```json\n{\"anzahl\": 4}\n```"
+    }
+   ],
+   "aggregat": {
+    "beleg_dicht": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.7714,
+     "treffer": 54,
+     "felder_gesamt": 70,
+     "latenz_p50_s": 14.52,
+     "latenz_p95_s": 22.77,
+     "latenz_mittel_s": 15.71,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 4290,
+     "completion_tokens": 20424,
+     "kosten_usd": 0,
+     "quota_tokens": 24714
+    },
+    "handschrift": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.98,
+     "treffer": 49,
+     "felder_gesamt": 50,
+     "latenz_p50_s": 5.75,
+     "latenz_p95_s": 7.44,
+     "latenz_mittel_s": 6.0,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 3710,
+     "completion_tokens": 6257,
+     "kosten_usd": 0,
+     "quota_tokens": 9967
+    },
+    "multipage": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.9778,
+     "treffer": 88,
+     "felder_gesamt": 90,
+     "latenz_p50_s": 14.21,
+     "latenz_p95_s": 18.43,
+     "latenz_mittel_s": 14.56,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 9990,
+     "completion_tokens": 18049,
+     "kosten_usd": 0,
+     "quota_tokens": 28039
+    },
+    "zaehlen": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 1.0,
+     "treffer": 10,
+     "felder_gesamt": 10,
+     "latenz_p50_s": 7.85,
+     "latenz_p95_s": 14.73,
+     "latenz_mittel_s": 8.82,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 3150,
+     "completion_tokens": 10695,
+     "kosten_usd": 0,
+     "quota_tokens": 13845,
+     "mittlere_abweichung": 0.0,
+     "exakt": 10,
+     "innerhalb_1": 10
+    },
+    "_gesamt": {
+     "faelle": 40,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.9136,
+     "treffer": 201,
+     "felder_gesamt": 220,
+     "latenz_p50_s": 11.71,
+     "latenz_p95_s": 18.43,
+     "latenz_mittel_s": 11.27,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 21140,
+     "completion_tokens": 55425,
+     "kosten_usd": 0,
+     "quota_tokens": 76565
+    }
+   }
+  }
+ }
+}
