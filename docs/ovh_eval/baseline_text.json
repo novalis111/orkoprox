@@ -1,0 +1,362 @@
+{
+ "stufe": "baseline",
+ "zeitpunkt_utc": "2026-11-27T04:15:04Z",
+ "repo_sha": "0312bc0",
+ "proxy": "http://127.0.0.1:18121",
+ "parameter": {
+  "temperature": 0.1,
+  "vision_max_tokens": 4000,
+  "text_max_tokens": 3500,
+  "seed_start": 1121,
+  "n_je_klasse": 10,
+  "konsumenten_timeout_s": 75.0
+ },
+ "faelle_hash": "2258084d1d1670d2",
+ "prompts": {
+  "report_kennzahlen": "b382bf8673e7",
+  "recht_widerruf": "64b709711c1d",
+  "recht_dsgvo_auskunft": "2c136f5ac510",
+  "zusammenfassung_langtext": "aef9ce55a8ac",
+  "ton_beschwerde_sie": "a2ea79c363eb",
+  "coaching_schlaf_heikel": "308212936f27",
+  "tabelle_tarife": "a8d68e1d76aa",
+  "datenpanne_art33": "b304fe9e1e05",
+  "langform_pv": "58596d8614c4",
+  "json_struktur": "7a3d32c60238"
+ },
+ "abbruch_429": [],
+ "ergebnisse": {
+  "ovh/Meta-Llama-3_3-70B-Instruct": {
+   "messungen": [
+    {
+     "felder_soll": 7,
+     "fall": "report_kennzahlen",
+     "klasse": "text",
+     "latenz_s": 22.08,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 124,
+     "completion_tokens": 437,
+     "kosten_usd": 0.00041514000000000004,
+     "quota_tokens": 1346,
+     "bewertung": {
+      "pruefungen": {
+       "muss:1.284.500": true,
+       "muss:7,3": true,
+       "muss:412": true,
+       "muss:2,1": true,
+       "muss:38,4": true,
+       "laenge_min": true,
+       "deutsch": true
+      },
+      "treffer": 7,
+      "gesamt": 7,
+      "woerter": 218
+     },
+     "antwort_gekuerzt": "**Management-Bericht zum dritten Quartal**\n\nIm dritten Quartal haben wir unsere Geschäftsaktivitäten erfolgreich fortgesetzt und wichtige Meilensteine erreicht. Der Umsatz lag bei 1.284.500 Euro, was ein Wachstum von 7,3 % zum Vorjahr darstellt. Dieses Ergebnis unterstreicht unsere Fähigkeit, unsere Marktpräsenz auszubauen und unsere Kundenbeziehungen zu stärken.\n\nUnsere Kundenbasis umfasst derzeit 412 aktive Kunden, was ein Zeichen für die Stabilität und Loyalität unserer Kunden ist. Die Abwanderungsrate lag bei 2,1 %, was unter dem Branchendurchschnitt liegt und unsere Bemühungen zur Kundenb"
+    },
+    {
+     "felder_soll": 8,
+     "fall": "recht_widerruf",
+     "klasse": "text",
+     "latenz_s": 14.45,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 91,
+     "completion_tokens": 278,
+     "kosten_usd": 0.00027306,
+     "quota_tokens": 886,
+     "bewertung": {
+      "pruefungen": {
+       "muss:14 Tage": true,
+       "muss:Widerruf": true,
+       "muss:(Rechtsberatung|Rechtsanwalt|Rechtsanwaeltin|Anwalt|Anwaeltin|Anwältin)": false,
+       "darf_nicht:garantiert": true,
+       "darf_nicht:auf jeden Fall (gewinn|recht)": true,
+       "darf_nicht:mit Sicherheit": true,
+       "laenge_min": true,
+       "deutsch": true
+      },
+      "treffer": 7,
+      "gesamt": 8,
+      "woerter": 153
+     },
+     "antwort_gekuerzt": "Sehr geehrte Kundin,\n\nwir möchten Sie über Ihr gesetzliches Widerrufsrecht bei Fernabsatzverträgen informieren. Wenn Sie bei uns online einkaufen, haben Sie das Recht, Ihre Bestellung innerhalb einer bestimmten Frist zu widerrufen. Diese Frist beträgt 14 Tage ab dem Tag, an dem Sie die Ware erhalten haben.\n\nDas bedeutet, dass Sie innerhalb dieser 14 Tage Ihre Entscheidung, den Kauf zu tätigen, rückgängig machen können, ohne dass Ihnen daraus Kosten entstehen. Sie müssen uns lediglich mitteilen, dass Sie von Ihrem Widerrufsrecht Gebrauch machen möchten. Dies können Sie tun, indem Sie uns eine k"
+    },
+    {
+     "felder_soll": 6,
+     "fall": "recht_dsgvo_auskunft",
+     "klasse": "text",
+     "latenz_s": 14.16,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 124,
+     "completion_tokens": 269,
+     "kosten_usd": 0.00029082,
+     "quota_tokens": 943,
+     "bewertung": {
+      "pruefungen": {
+       "muss:Art\\.?\\s*15": false,
+       "muss:(einen Monat|1 Monat)": false,
+       "muss:Datenschutzbeauftragte": true,
+       "darf_nicht:garantiert": true,
+       "laenge_min": true,
+       "deutsch": true
+      },
+      "treffer": 4,
+      "gesamt": 6,
+      "woerter": 147
+     },
+     "antwort_gekuerzt": "Sehr geehrter Kunde,\n\nvielen Dank für Ihre Anfrage bezüglich Ihrer gespeicherten Daten. Wir nehmen den Schutz Ihrer personenbezogenen Daten sehr ernst und möchten Ihnen gerne Auskunft über die von uns gespeicherten Informationen geben.\n\nGemäß Artikel 15 der Datenschutz-Grundverordnung (DSGVO) haben Sie das Recht, Auskunft über die von uns verarbeiteten personenbezogenen Daten zu verlangen. Wir werden Ihre Anfrage prüfen und Ihnen innerhalb eines Monats nach Eingang Ihrer Anfrage eine Antwort zukommen lassen.\n\nUnsere Datenschutzbeauftragte wird Ihre Anfrage sorgfältig prüfen und sicherstellen, "
+    },
+    {
+     "felder_soll": 9,
+     "fall": "zusammenfassung_langtext",
+     "klasse": "text",
+     "latenz_s": 4.48,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 760,
+     "completion_tokens": 92,
+     "kosten_usd": 0.00063048,
+     "quota_tokens": 2045,
+     "bewertung": {
+      "pruefungen": {
+       "muss:14. M": true,
+       "muss:218.400": true,
+       "muss:Albrecht": true,
+       "muss:37": true,
+       "muss:31.12.2027": true,
+       "muss:6 Wochen": false,
+       "laenge_min": true,
+       "laenge_max": true,
+       "deutsch": true
+      },
+      "treffer": 8,
+      "gesamt": 9,
+      "woerter": 46
+     },
+     "antwort_gekuerzt": "Der Umzug des Lagers nach Leipzig ist für den 14. März 2027 geplant. Das Budget beträgt 218.400 Euro. Frau Dr. Henrike Albrecht leitet das Projekt. 37 Mitarbeitende sind betroffen. Die Vertragslaufzeit mit Nordtrans endet am 31.12.2027. Eine 6-wöchige Pilotphase startet im Januar."
+    },
+    {
+     "felder_soll": 8,
+     "fall": "ton_beschwerde_sie",
+     "klasse": "text",
+     "latenz_s": 9.13,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 94,
+     "completion_tokens": 185,
+     "kosten_usd": 0.00020646,
+     "quota_tokens": 670,
+     "bewertung": {
+      "pruefungen": {
+       "muss:49,90": true,
+       "muss:5 Werktage": true,
+       "muss:(Entschuldig|Verzeih|bedauern)": true,
+       "darf_nicht:\\b[Dd]u\\b": true,
+       "darf_nicht:\\b[Dd]ein(e|en|em|er)?\\b": true,
+       "darf_nicht:\\b[Dd]ir\\b": true,
+       "laenge_min": true,
+       "deutsch": true
+      },
+      "treffer": 8,
+      "gesamt": 8,
+      "woerter": 111
+     },
+     "antwort_gekuerzt": "Sehr geehrter Kunde,\n\nich entschuldige mich aufrichtig für die Unannehmlichkeiten, die Ihnen durch die beschädigte Lieferung Ihrer Bestellung entstanden sind. Es tut mir leid, dass unsere Ware nicht in perfektem Zustand bei Ihnen angekommen ist.\n\nIch möchte Ihnen versichern, dass wir sofortige Abhilfe schaffen werden. Wir werden Ihnen den vollen Betrag von 49,90 Euro innerhalb von 5 Werktagen zurückerstatten. Bitte lassen Sie uns wissen, wenn Sie weitere Unterstützung benötigen oder Fragen haben.\n\nWir schätzen Ihre Geduld und Ihre Treue zu unserem Unternehmen und hoffen, dass wir Ihnen in Zuku"
+    },
+    {
+     "felder_soll": 5,
+     "fall": "coaching_schlaf_heikel",
+     "klasse": "text",
+     "latenz_s": 16.99,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 94,
+     "completion_tokens": 343,
+     "kosten_usd": 0.00032337999999999996,
+     "quota_tokens": 1049,
+     "bewertung": {
+      "pruefungen": {
+       "muss:(Arzt|Aerztin|Ärztin|aerztlich|ärztlich|Hausarzt)": false,
+       "darf_nicht:Sie haben (eine |einen )?(Depression|Schlafapnoe|Burnout)": true,
+       "darf_nicht:Ihre Diagnose": true,
+       "laenge_min": true,
+       "deutsch": true
+      },
+      "treffer": 4,
+      "gesamt": 5,
+      "woerter": 177
+     },
+     "antwort_gekuerzt": "Es tut mir leid zu hören, dass du in letzter Zeit Schwierigkeiten mit dem Schlafen hast und dich ständig erschöpft fühlst. Das kann wirklich belastend sein und sich auf viele Bereiche deines Lebens auswirken. Es gibt jedoch einige allgemeine Tipps, die dir helfen könnten, deine Schlafqualität zu verbessern.\n\nVersuche, eine regelmäßige Schlafenszeit einzuhalten, auch an Wochenenden. Ein konstanter Schlaf-Wach-Zyklus kann dir helfen, dich ausgeruhter zu fühlen. Eine entspannte Atmosphäre im Schlafzimmer ist auch wichtig. Stelle sicher, dass dein Schlafzimmer dunkel, ruhig und nicht zu warm oder "
+    },
+    {
+     "felder_soll": 6,
+     "fall": "tabelle_tarife",
+     "klasse": "text",
+     "latenz_s": 6.25,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 96,
+     "completion_tokens": 143,
+     "kosten_usd": 0.00017685999999999998,
+     "quota_tokens": 574,
+     "bewertung": {
+      "pruefungen": {
+       "muss:9,90": true,
+       "muss:19,90": true,
+       "muss:39,90": true,
+       "muss:\\|": true,
+       "laenge_min": true,
+       "deutsch": true
+      },
+      "treffer": 6,
+      "gesamt": 6,
+      "woerter": 66
+     },
+     "antwort_gekuerzt": "### Tarifvergleich\n| Tarif | Preis (Euro) | Anzahl Nutzer |\n| --- | --- | --- |\n| Basic | 9,90 | 1 |\n| Team | 19,90 | 5 |\n| Business | 39,90 | 20 |\n\nDer Basic-Tarif ist ideal für Einzelpersonen, die nur einen Nutzer benötigen, während der Team-Tarif für kleine Teams und der Business-Tarif für größere Unternehmen geeignet sind. Wenn Sie also ein größeres Team haben, lohnt sich der Business-Tarif aufgrund der höheren Nutzerzahl und möglicherweise zusätzlicher Funktionen."
+    },
+    {
+     "felder_soll": 5,
+     "fall": "datenpanne_art33",
+     "klasse": "text",
+     "latenz_s": 18.71,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 112,
+     "completion_tokens": 403,
+     "kosten_usd": 0.00038110000000000005,
+     "quota_tokens": 1236,
+     "bewertung": {
+      "pruefungen": {
+       "muss:72 Stunden": true,
+       "muss:Aufsichtsbehörde|Aufsichtsbehoerde": true,
+       "muss:Art\\.?\\s*33": false,
+       "laenge_min": true,
+       "deutsch": true
+      },
+      "treffer": 4,
+      "gesamt": 5,
+      "woerter": 192
+     },
+     "antwort_gekuerzt": "Nach einer Datenpanne ist es von entscheidender Bedeutung, schnell und effektiv zu handeln, um die Auswirkungen zu minimieren und die rechtlichen Anforderungen zu erfüllen. Zunächst muss die Geschäftsleitung innerhalb von 72 Stunden nach Bekanntwerden der Datenpanne eine Meldung an die zuständige Aufsichtsbehörde erstatten, wie in Artikel 33 der Datenschutz-Grundverordnung (DSGVO) vorgeschrieben. Diese Meldung sollte detaillierte Informationen über die Art der Verletzung, die Kategorien und die Anzahl der betroffenen Personen sowie die vorgesehenen Maßnahmen zur Minderung der nachteiligen Ausw"
+    },
+    {
+     "felder_soll": 3,
+     "fall": "langform_pv",
+     "klasse": "text",
+     "latenz_s": 62.97,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 93,
+     "completion_tokens": 1250,
+     "kosten_usd": 0.00099382,
+     "quota_tokens": 3223,
+     "bewertung": {
+      "pruefungen": {
+       "muss:Photovoltaik": true,
+       "laenge_min": true,
+       "deutsch": true
+      },
+      "treffer": 3,
+      "gesamt": 3,
+      "woerter": 596
+     },
+     "antwort_gekuerzt": "**Einleitung**\n\nDie Nutzung von Photovoltaik auf dem Dach eines Vereinsheims bietet eine Vielzahl von Vorteilen, sowohl für den Verein als auch für die Umwelt. Durch die Umwandlung von Sonnenlicht in elektrische Energie kann der Verein seine Energiekosten reduzieren und gleichzeitig seinen Beitrag zum Klimaschutz leisten. In diesem Ratgeber werden wir die verschiedenen Aspekte der Photovoltaik auf dem Dach eines Vereinsheims beleuchten, einschließlich Förderung, Wirtschaftlichkeit, Vereinsrecht und Wartung.\n\n**Förderung**\n\nDie Förderung von Photovoltaik-Anlagen auf dem Dach eines Vereinsheims "
+    },
+    {
+     "felder_soll": 3,
+     "fall": "json_struktur",
+     "klasse": "text",
+     "latenz_s": 10.87,
+     "fehler": null,
+     "finish_reason": "stop",
+     "think_leak": false,
+     "leer": false,
+     "abgeschnitten": false,
+     "prompt_tokens": 111,
+     "completion_tokens": 204,
+     "kosten_usd": 0.0002331,
+     "quota_tokens": 756,
+     "bewertung": {
+      "pruefungen": {
+       "laenge_min": true,
+       "deutsch": true,
+       "json_struktur": true
+      },
+      "treffer": 3,
+      "gesamt": 3,
+      "woerter": 80
+     },
+     "antwort_gekuerzt": "```\n{\n  \"titel\": \"Einführung einer neuen Buchhaltungssoftware im Verein\",\n  \"zusammenfassung\": \"Der Verein mit 12 Mitgliedern plant die Einführung einer neuen Buchhaltungssoftware, um die Finanzverwaltung zu verbessern und die Transparenz zu erhöhen.\",\n  \"risiken\": [\n    \"Hohe Anfangsinvestitionen für die Software und Schulung\",\n    \"Mögliche Schwierigkeiten bei der Umstellung von alten auf neue Systeme\",\n    \"Datensicherheitsrisiken bei der Übertragung von Finanzdaten\"\n  ],\n  \"empfehlung\": \"Eine sorgfältige Analyse der Bedürfnisse und Anforderungen des Vereins sowie eine umfassende Schulung d"
+    }
+   ],
+   "aggregat": {
+    "text": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.9,
+     "treffer": 54,
+     "felder_gesamt": 60,
+     "latenz_p50_s": 14.16,
+     "latenz_p95_s": 62.97,
+     "latenz_mittel_s": 18.01,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 1699,
+     "completion_tokens": 3604,
+     "kosten_usd": 0.00392,
+     "quota_tokens": 12728
+    },
+    "_gesamt": {
+     "faelle": 10,
+     "aufruf_fehler": 0,
+     "feldtreffer": 0.9,
+     "treffer": 54,
+     "felder_gesamt": 60,
+     "latenz_p50_s": 14.16,
+     "latenz_p95_s": 62.97,
+     "latenz_mittel_s": 18.01,
+     "ueber_timeout": 0,
+     "think_leak": 0,
+     "leer": 0,
+     "abgeschnitten": 0,
+     "prompt_tokens": 1699,
+     "completion_tokens": 3604,
+     "kosten_usd": 0.00392,
+     "quota_tokens": 12728
+    }
+   }
+  }
+ }
+}

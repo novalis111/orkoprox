@@ -87,6 +87,13 @@ MODEL_VISION_HINTS: dict[str, set[str]] = {
         "mistral-small-3.2-24b-instruct-2506",
         "qwen2.5-vl-72b-instruct",
         "qwen3.5-9b",
+        # 2026-11-27: per echtem Bild-Call gegen OVH belegt (scripts/ovh_eval.py probe,
+        # 3-Karton-Bild korrekt gezaehlt) — Kandidaten der OVH-EOL-Migration, nicht aus dem
+        # Namen geraten. Exakte Katalog-IDs (klein), siehe docs/ovh_eval/.
+        "qwen3.8-27b",
+        "qwen3.5-397b-a17b",
+        "qwen3-vl-30b-a3b",
+        "gemma-4-26b-a4b",
         "stable-diffusion-xl-base-v10",
     },
     "mistral_lp": {
