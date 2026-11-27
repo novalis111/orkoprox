@@ -1,4 +1,4 @@
-# AUDITED-PARTIAL-2026-11-27 (orkoprox-ovh-eol-vision-x-migration-1121): nur Alias-/Vision-Abschnitte geprueft.
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-befund-buendel-1127-2): nur Alias-/Vision-/Image-Abschnitte und Chain-Property geprueft.
 from __future__ import annotations
 
 from functools import lru_cache
@@ -348,8 +348,22 @@ class Settings(BaseSettings):
     # `n`-Parameter wird abgelehnt → Konsumenten parallel callen wenn mehrere
     # Bilder gewuenscht. ⚠ OVH-EOL 2027-02-10, KEIN Bild-Nachfolger im Live-Katalog
     # (2026-11-27): siehe ovh_catalog.OVH_ANNOUNCED_EOL; die Drift-Wache meldet ab
-    # 2026-12-12. Sobald OVH ein Bildmodell fuehrt: hier + ovh_image_model umstellen.
+    # 2026-12-12. Ersatz: image_backend_chain (unten); sobald OVH ein Bildmodell fuehrt:
+    # hier + ovh_image_model umstellen.
     model_alias_image: str = "ovh/stable-diffusion-xl-base-v10"
+    # Backend-Kette fuer /v1/images/generations (Alias `image`): geordnet, nur konfigurierte
+    # Backends zaehlen, Fallback nur bei Ausfall des Vorgaengers (404/429/5xx/Timeout).
+    # `ovh` = SDXL (EOL 2027-02-10); `mistral_lp` = Mistral-Agents-Bildtool (FLUX, EU) mit
+    # MISTRAL_LP_API_KEY; `eu_image` (Name per IMAGE_EU_PROVIDER_NAME) = beliebiger
+    # EU-gehosteter OpenAI-kompatibler Endpoint. Siehe app/providers/image_backends.py.
+    image_backend_chain: str = "ovh,mistral_lp,eu_image"
+    image_fallback_timeout_seconds: float = 180.0
+    # Agent-Modell, das das image_generation-Tool aufruft (nur Orchestrierung, kein Bildmodell).
+    image_mistral_agent_model: str = "mistral-medium-latest"
+    image_eu_provider_name: str = "eu_image"
+    image_eu_base_url: str = ""
+    image_eu_api_key: str = ""
+    image_eu_model: str = ""
     # Voice/Speech-to-Text: pay-per-second, siehe ovh_pricing.py.
     # voice = turbo (schnell, ~$0.078/h), voice_hq = v3 (HQ, langsamer, ~$0.31/h).
     model_alias_voice: str = "ovh/whisper-large-v3-turbo"
@@ -671,6 +685,16 @@ class Settings(BaseSettings):
     def admin_keys(self) -> set[str]:
         """Keys allowed on the admin plane (/v1/admin/*). Strictly separate."""
         return {x.strip() for x in self.admin_api_keys.split(",") if x.strip()}
+
+    @property
+    def image_backend_chain_list(self) -> list[str]:
+        """Geordnete Backend-Namen der Bild-Kette (lowercase, ohne Duplikate)."""
+        seen: list[str] = []
+        for raw in self.image_backend_chain.split(","):
+            name = raw.strip().lower()
+            if name and name not in seen:
+                seen.append(name)
+        return seen
 
     @property
     def rerank_chain_list(self) -> list[str]:

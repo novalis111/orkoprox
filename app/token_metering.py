@@ -431,7 +431,7 @@ class TokenMeteringService:
             or model in OVH_AUDIO_PRICING_USD
         )
         if is_mistral_lp:
-            usd = mistral_lp_cost_usd(model, prompt_tokens, completion_tokens)
+            usd = mistral_lp_cost_usd(model, prompt_tokens, completion_tokens, n_images=n_images)
             import math
             microcents = max(1, math.ceil(usd * 1_000_000)) if usd > 0 else 0
         elif is_ovh:

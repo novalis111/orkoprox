@@ -1,4 +1,4 @@
-# AUDITED-PARTIAL-2026-11-27 (orkoprox-befund-buendel-1127): nur images_generations, Fehler-Handler und Header-Helfer geprueft (vorher PARTIAL-2026-10-16 rerank/embeddings).
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-befund-buendel-1127-2): nur images_generations (Backend-Kette), Fehler-Handler und Header-Helfer geprueft (vorher PARTIAL-2026-10-16 rerank/embeddings).
 from __future__ import annotations
 
 import asyncio
@@ -43,6 +43,13 @@ from app.logging_utils import (
 )
 from app.metrics import MetricsStore
 from app.providers.base import ProviderError, ProviderRequestContext
+from app.providers.image_backends import (
+    IMAGE_ALIAS,
+    ImageBackendError,
+    ImageRequest,
+    ImageResult,
+    build_image_chain,
+)
 from app.providers.ovh_catalog import (
     AnnouncedEol,
     CatalogSnapshot,
@@ -2200,7 +2207,11 @@ async def images_generations(
     x_api_key: str | None = Header(default=None),
     authorization: str | None = Header(default=None),
 ) -> JSONResponse:
-    """Generate an image via OVH Stable-Diffusion-XL (kostenlos, EU-DC).
+    """Generate an image (OVH Stable-Diffusion-XL, danach EU-Ersatz-Kette).
+
+    Alias `image` laeuft ueber `IMAGE_BACKEND_CHAIN` (app/providers/image_backends.py):
+    OVH-SDXL (kostenlos, EU-DC, EOL 2027-02-10), bei Ausfall Mistral-Agents-Bildtool bzw.
+    ein EU-OpenAI-kompatibler Endpoint. Ein explizit genanntes `model` geht nur an OVH.
 
     W3-Pre.3 (2026-05-04): Neuer OpenAI-Spec-kompatibler Image-Gen-Endpoint.
     OVH bietet SDXL aktuell kostenlos an, das Schema unterstuetzt aber
@@ -2248,11 +2259,8 @@ async def images_generations(
         )
 
     model_alias = body.get("model", "image")
-    if model_alias == "image" or not model_alias:
-        resolved_model = settings.ovh_image_model
-    else:
-        # Direkter Modell-Name (z.B. "stable-diffusion-xl-base-v10")
-        resolved_model = model_alias
+    is_alias = model_alias == IMAGE_ALIAS or not model_alias
+    resolved_model = settings.ovh_image_model if is_alias else model_alias
 
     api_key = _extract_api_key(x_api_key, authorization)
 
@@ -2262,80 +2270,82 @@ async def images_generations(
     eol_headers = _announced_eol_headers(eol_entry)
     if eol_entry is not None and eol_reached(eol_entry):
         logger.warning(
-            "images.generations: %s hat EOL %s erreicht, kein Nachfolger konfiguriert",
+            "images.generations: %s hat EOL %s erreicht (OVH-Backend wird weiter versucht, "
+            "danach Ersatz-Kette)",
             resolved_model,
             eol_entry.eol.isoformat(),
         )
 
-    payload: dict[str, Any] = {
-        "model": resolved_model,
-        "prompt": prompt,
-    }
-    # Optionale Parameter (OVH-Spec)
-    if body.get("size"):
-        payload["size"] = body["size"]
-    if body.get("quality"):
-        payload["quality"] = body["quality"]
-    if body.get("output_format"):
-        payload["output_format"] = body["output_format"]
-    if body.get("background"):
-        payload["background"] = body["background"]
+    image_req = ImageRequest(
+        prompt=prompt,
+        model=resolved_model,
+        size=body.get("size") or None,
+        quality=body.get("quality") or None,
+        output_format=body.get("output_format") or None,
+        background=body.get("background") or None,
+    )
+    # Alias `image` -> Backend-Kette (OVH, dann EU-Ersatz); explizit genanntes Modell -> nur OVH.
+    chain = build_image_chain(settings, pinned_model=None if is_alias else resolved_model)
 
-    ovh_url = f"{settings.ovh_base_url.rstrip('/')}/images/generations"
-    timeout = httpx.Timeout(180.0, connect=10.0)  # SDXL kann 30-60s brauchen
+    result: ImageResult | None = None
+    errors: list[ImageBackendError] = []
+    for backend in chain:
+        try:
+            result = await backend.generate(image_req)
+            break
+        except ImageBackendError as exc:
+            errors.append(exc)
+            if not exc.fallback_ok:
+                break
+            logger.warning("images.generations: Backend %s fehlgeschlagen (%s)", backend.name, exc.detail)
 
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.post(
-                ovh_url,
-                headers={
-                    "Authorization": f"Bearer {settings.ovh_api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=payload,
-            )
-    except httpx.TimeoutException as exc:
-        raise HTTPException(
-            status_code=504,
-            detail=f"OVH images.generations timeout: {exc}",
-        ) from exc
-    except httpx.RequestError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"OVH images.generations request error: {exc}",
-        ) from exc
-
-    if response.status_code == 404 and eol_entry is not None:
-        # OVH hat das Bildmodell abgeschaltet (angekuendigtes EOL, kein Nachfolger im
-        # Katalog). Ehrlich 503 mit festem Code statt eines durchgereichten 404, den
-        # Konsumenten fuer einen Pfadfehler halten. Eigene Antwort statt HTTPException:
-        # der HTTPException-Handler verwirft Header und den Fehlercode.
+    if result is None:
+        first = errors[0] if errors else None
+        if first is not None and len(errors) == 1 and chain and len(chain) == 1:
+            # Einziges Backend (OVH, gepinntes Modell oder keine Ersatz-Konfiguration):
+            # Verhalten wie bisher.
+            if first.model_gone and eol_entry is not None:
+                # OVH hat das Bildmodell abgeschaltet (angekuendigtes EOL, kein Nachfolger
+                # konfiguriert). Ehrlich 503 mit festem Code statt eines durchgereichten 404,
+                # den Konsumenten fuer einen Pfadfehler halten. Eigene Antwort statt
+                # HTTPException: der HTTPException-Handler verwirft Header und Fehlercode.
+                err_resp = _error_response(
+                    str(request.state.request_id),
+                    ProxyError(
+                        http_status=503,
+                        code="image_generation_unavailable",
+                        message=(
+                            f"Modell '{resolved_model}' ist bei OVH nicht mehr verfuegbar "
+                            f"(EOL {eol_entry.eol.isoformat()}), ein Nachfolger ist nicht "
+                            "konfiguriert (IMAGE_BACKEND_CHAIN: mistral_lp/eu_image)."
+                        ),
+                    ),
+                )
+                err_resp.headers.update(eol_headers)
+                return err_resp
+            raise HTTPException(status_code=first.http_status, detail=first.detail)
+        if first is not None and len(errors) == 1 and not first.fallback_ok:
+            # Client-Fehler (400/401/422 ...) des ersten Backends: kein Fallback, durchreichen.
+            raise HTTPException(status_code=first.http_status, detail=first.detail)
+        # Mehrere Backends versucht und alle ausgefallen (oder Kette leer): 503 mit allen Gruenden.
+        attempts = "; ".join(f"{e.backend}: {e.detail}" for e in errors) or "kein Backend konfiguriert"
         err_resp = _error_response(
             str(request.state.request_id),
             ProxyError(
                 http_status=503,
                 code="image_generation_unavailable",
-                message=(
-                    f"Modell '{resolved_model}' ist bei OVH nicht mehr verfuegbar "
-                    f"(EOL {eol_entry.eol.isoformat()}), ein Nachfolger ist nicht konfiguriert."
-                ),
+                message=f"Kein Bild-Backend verfuegbar ({attempts})"[:600],
             ),
         )
         err_resp.headers.update(eol_headers)
         return err_resp
-    if response.status_code >= 400:
-        raise HTTPException(
-            status_code=502 if response.status_code >= 500 else response.status_code,
-            detail=f"OVH images.generations error {response.status_code}: {response.text[:300]}",
-        )
 
-    data = response.json()
-    image_count = len(data.get("data", []))
+    image_count = len(result.data)
 
     # Cost tracking via record_usage with n_images axis.
     # record_usage is called even when image_count=0, so the call lands in
     # the quota/audit table. Without this, failed generations would consume
-    # OVH quota without leaving an audit trail.
+    # quota without leaving an audit trail.
     headers_extra: dict[str, str] = {}
     if api_key and metering_service.enabled:
         try:
@@ -2343,8 +2353,8 @@ async def images_generations(
                 api_key,
                 prompt_tokens=0,  # Image-Gen hat keine Tokens
                 completion_tokens=0,
-                model=resolved_model,
-                provider="ovh",
+                model=result.model,
+                provider=result.provider,
                 n_images=image_count,
             )
             config = metering_service.get_key_config(api_key)
@@ -2352,16 +2362,26 @@ async def images_generations(
         except Exception:
             logger.exception("images.generations: Cost-Tracking-Update fehlgeschlagen")
 
+    # Das OVH-Sunset betrifft nur den OVH-Weg; hat ein Ersatz uebernommen, waere es Laerm.
+    response_headers = {**headers_extra, f"{_HP}-Image-Provider": result.provider}
+    if result.provider == "ovh":
+        response_headers.update(eol_headers)
+    if errors:
+        response_headers[f"{_HP}-Image-Fallback"] = ",".join(
+            f"{e.backend}:{e.upstream_status or 'unreachable'}" for e in errors
+        )
+
     return JSONResponse(
         {
-            "created": data.get("created"),
-            "data": data.get("data", []),
-            "model": resolved_model,
-            "size": data.get("size"),
-            "usage": data.get("usage", {}),
+            "created": result.created if result.created is not None else int(time.time()),
+            "data": result.data,
+            "model": result.model,
+            "provider": result.provider,
+            "size": result.size,
+            "usage": result.usage,
             "model_alias": model_alias,
         },
-        headers={**headers_extra, **eol_headers},
+        headers=response_headers,
     )
 
 

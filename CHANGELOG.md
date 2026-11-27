@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Image backend chain with EU replacement for the SDXL end-of-life** — OVH retires
+  `stable-diffusion-xl-base-v10` on 2027-02-10 without an image successor. The `image`
+  alias now walks `IMAGE_BACKEND_CHAIN` (`ovh,mistral_lp,eu_image`): Mistral's agents
+  `image_generation` tool (reuses `MISTRAL_LP_API_KEY`) or any EU-hosted OpenAI-compatible
+  `/images/generations` endpoint (`IMAGE_EU_*`) takes over on 404/429/5xx/timeout of the
+  previous backend — never on client errors, never for an explicitly named model. Responses
+  carry `X-Orkoprox-Image-Provider` and, after a failover, `X-Orkoprox-Image-Fallback`.
 - **Hedging against upstream hangs** — OVH answers in ~0.4 s (p50) but ~4 % of
   requests hang 16-68 s (max 267 s). A hanging chat request now gets a twin after
   `PROVIDER_HEDGE_AFTER_SECONDS` (non-stream: scaled by `max_tokens`, so healthy long

@@ -1,3 +1,4 @@
+# AUDITED-2026-11-27 (orkoprox-befund-buendel-1127-2): Tiefen-Audit, Datei vollstaendig gelesen.
 """Mistral La Plateforme — statische Pricing-Map + Token-Weighting.
 
 Modell-Preise (USD pro Token, gepullt aus mistral.ai/pricing 2026-05):
@@ -58,6 +59,14 @@ MISTRAL_LP_PRICING_USD: Final[dict[str, dict[str, float]]] = {
     "pixtral-large-latest": {
         "prompt": 0.000002, "completion": 0.000006,
         "image": 0.0, "request": 0.0,
+    },
+    # Bildgenerierung ueber das Agents-Tool `image_generation` (FLUX, EU) — Pseudo-Modell
+    # fuer /v1/images/generations (app/providers/image_backends.py). Listenpreis laut
+    # Mistral-Pricing "Image Generation" ~$100 je 1000 Bilder; die Orchestrierungs-Tokens
+    # des Agent-Modells sind darin nicht enthalten. Mit der ersten Rechnung abgleichen.
+    "mistral-image-generation": {
+        "prompt": 0.0, "completion": 0.0,
+        "image": 0.10, "request": 0.0,
     },
 }
 
@@ -139,8 +148,9 @@ def cost_usd(
     model: str,
     prompt_tokens: int = 0,
     completion_tokens: int = 0,
+    n_images: int = 0,
 ) -> float:
-    """Reale Kosten in USD."""
+    """Reale Kosten in USD (Tokens + Bild-Achse)."""
     pricing_model = resolve_pricing_model(model)
     pricing = MISTRAL_LP_PRICING_USD.get(pricing_model)
     if not pricing:
@@ -148,6 +158,7 @@ def cost_usd(
     return (
         prompt_tokens * pricing["prompt"]
         + completion_tokens * pricing["completion"]
+        + n_images * pricing["image"]
     )
 
 

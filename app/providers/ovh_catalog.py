@@ -109,6 +109,8 @@ class AnnouncedEol:
     note: str
 
 
+# Ersatz fuer das Bild-EOL: Backend-Kette in app/providers/image_backends.py (IMAGE_BACKEND_CHAIN);
+# dieser Eintrag macht nur das OVH-Ende sichtbar, der Router leitet weiterhin nicht um.
 # Stand 2026-11-27: Live-Katalog hat KEIN Bildmodell ausser SDXL; ein Nachfolger
 # (z. B. FLUX/SD3) ist nicht angekuendigt. Sobald OVH eines liefert, meldet die
 # Drift-Wache es als Neuzugang — dann Alias ``image`` umstellen und den Eintrag

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# AUDITED-PARTIAL-2026-11-27 (orkoprox-befund-buendel-1127): Kopf, load_repo, check_catalog/check_alias_targets, run() gelesen; EOL-Pruefung neu; Rest unveraendert (Vorstand 2026-10-16).
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-befund-buendel-1127-2): Kopf, load_repo, check_catalog/check_alias_targets, run() gelesen; EOL-Pruefung neu; Rest unveraendert (Vorstand 2026-10-16).
 """OVH-Modell-Drift-Wache: vergleicht die OVH-Live-Modellliste mit dem, was wir glauben.
 
 OVH nimmt Modelle ohne Vorwarnung heraus und fuegt neue hinzu (2026-10-16:
@@ -167,6 +167,7 @@ class Repo:
     deprecated: dict[str, str]  # entferntes Modell -> Nachfolger
     base_url: str
     announced_eol: dict[str, tuple[dt.date, str]] = field(default_factory=dict)  # Modell -> (EOL, Notiz)
+    image_ersatz: list[str] = field(default_factory=list)  # konfigurierte Bild-Ersatz-Backends (Env dieses Hosts)
 
 
 def load_repo(repo: Path) -> Repo:
@@ -176,6 +177,7 @@ def load_repo(repo: Path) -> Repo:
     sys.path.insert(0, str(repo))
     try:
         from app.config import Settings  # type: ignore[import-not-found]
+        from app.providers.image_backends import configured_replacements  # type: ignore[import-not-found]
         from app.providers.ovh_catalog import (  # type: ignore[import-not-found]
             OVH_ANNOUNCED_EOL,
             OVH_DEPRECATED_MODELS,
@@ -231,6 +233,7 @@ def load_repo(repo: Path) -> Repo:
         deprecated=deprecated,
         base_url=str(settings.ovh_base_url),
         announced_eol={e.name: (e.eol, e.note) for e in OVH_ANNOUNCED_EOL.values()},
+        image_ersatz=configured_replacements(settings),
     )
 
 
@@ -287,12 +290,19 @@ def check_announced_eol(repo: Repo, live: dict[str, dict[str, Any]], today: dt.d
         if days > EOL_WARN_DAYS:
             continue
         gone = name not in live
+        if repo.image_ersatz and name == repo.targets.get("setting ovh_image_model"):
+            # Bild-EOL mit konfiguriertem Ersatz (IMAGE_BACKEND_CHAIN): kein Drift, aber sichtbar.
+            rep.notes.append(
+                f"{name}: EOL {eol.isoformat()} in {days} Tagen, Ersatz-Backend konfiguriert "
+                f"({', '.join(repo.image_ersatz)}); Env DIESES Hosts, Prod-.env separat gegenpruefen"
+            )
+            continue
         state = (
             f"EOL {eol.isoformat()} erreicht/ueberschritten ({-days} Tage)" if days <= 0 else f"EOL {eol.isoformat()} in {days} Tagen"
         )
         suffix = " — bei OVH live bereits entfernt" if gone else ""
         rep.findings.append(
-            Finding("eol_ohne_nachfolger", name, f"{state}, {note}{suffix}; Nachfolger/Ersatz entscheiden und Alias umstellen")
+            Finding("eol_ohne_nachfolger", name, f"{state}, {note}{suffix}; Nachfolger/Ersatz entscheiden (Bild: IMAGE_BACKEND_CHAIN, MISTRAL_LP_API_KEY oder IMAGE_EU_*) und Alias umstellen")
         )
 
 

@@ -1,3 +1,4 @@
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-befund-buendel-1127-2): nur Fixtures und EOL-Tests geprueft.
 """Beweis-Tests fuer scripts/ovh_modell_drift.py (Exit 0 sauber / 1 Drift / 3 nicht pruefbar).
 
 Netzfrei: die OVH-Live-Liste kommt aus ``--live-json``, der orkoprox-Ersatz ist ein
@@ -56,6 +57,14 @@ def _cheatsheet(names: list[str], removed: list[str] | None = None) -> str:
     body += [f"| **{n}** | BEI OVH ENTFERNT (2026-07-17) |" for n in (removed or [])]
     body += ["", "## Eskalations-Kaskade", ""]
     return "\n".join(body) + "\n"
+
+
+@pytest.fixture(autouse=True)
+def _kein_bild_ersatz_im_host_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Die Drift-Wache liest die Settings aus dem Prozess-Env; ein Ersatz-Key des Entwickler-Hosts
+    wuerde die EOL-Tests von 'Drift' auf 'sauber' kippen."""
+    for var in ("MISTRAL_LP_API_KEY", "IMAGE_EU_BASE_URL", "IMAGE_EU_API_KEY", "IMAGE_EU_MODEL"):
+        monkeypatch.delenv(var, raising=False)
 
 
 @pytest.fixture()
@@ -407,3 +416,20 @@ def test_eol_window_starts_exactly_60_days_before(env: dict[str, Path]) -> None:
 def test_eol_reached_is_exit_1_and_names_overrun(env: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
     assert _run(env, "--ohne-probe", "--heute", "2027-02-12") == 1
     assert "erreicht/ueberschritten (2 Tage)" in capsys.readouterr().out
+
+
+def test_eol_with_configured_image_replacement_is_not_drift_but_visible(
+    env: dict[str, Path], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Mit Ersatz-Backend (MISTRAL_LP_API_KEY) ist das SDXL-EOL kein Drift mehr — aber sichtbar."""
+    monkeypatch.setenv("MISTRAL_LP_API_KEY", "k")
+    assert _run(env, "--ohne-probe", "--heute", "2026-12-15") == 0
+    out = capsys.readouterr().out
+    assert "Ersatz-Backend konfiguriert (mistral_lp)" in out
+    assert "eol_ohne_nachfolger" not in out
+
+
+def test_eol_without_image_replacement_stays_drift(env: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    """Gegenprobe zur Sabotage-Probe: ohne Ersatz-Key bleibt es Exit 1 und nennt die Stellschrauben."""
+    assert _run(env, "--ohne-probe", "--heute", "2026-12-15") == 1
+    assert "IMAGE_BACKEND_CHAIN" in capsys.readouterr().out
