@@ -346,7 +346,9 @@ class Settings(BaseSettings):
     model_alias_vision_x: str = "ovh/qwen3-vl-30b-a3b"
     # Image-Generation (W3-Pre.3, 2026-05-04): SDXL kostenlos auf OVH.
     # `n`-Parameter wird abgelehnt → Konsumenten parallel callen wenn mehrere
-    # Bilder gewuenscht.
+    # Bilder gewuenscht. ⚠ OVH-EOL 2027-02-10, KEIN Bild-Nachfolger im Live-Katalog
+    # (2026-11-27): siehe ovh_catalog.OVH_ANNOUNCED_EOL; die Drift-Wache meldet ab
+    # 2026-12-12. Sobald OVH ein Bildmodell fuehrt: hier + ovh_image_model umstellen.
     model_alias_image: str = "ovh/stable-diffusion-xl-base-v10"
     # Voice/Speech-to-Text: pay-per-second, siehe ovh_pricing.py.
     # voice = turbo (schnell, ~$0.078/h), voice_hq = v3 (HQ, langsamer, ~$0.31/h).

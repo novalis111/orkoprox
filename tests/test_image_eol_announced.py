@@ -62,7 +62,9 @@ def _patch_ovh(monkeypatch: pytest.MonkeyPatch, response: _FakeResponse) -> None
     monkeypatch.setattr(httpx, "AsyncClient", _Client)
 
 
-def test_image_call_carries_sunset_header_before_eol(client, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_image_call_carries_sunset_header_before_eol(
+    client, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _patch_ovh(monkeypatch, _FakeResponse(200, {"created": 1, "data": [{"b64_json": "x"}]}))
     resp = client.post("/v1/images/generations", headers=HEADERS, json={"prompt": "ein Baum"})
     assert resp.status_code == 200
@@ -70,12 +72,14 @@ def test_image_call_carries_sunset_header_before_eol(client, monkeypatch: pytest
     assert resp.headers["x-orkoprox-model-deprecated"] == f"{SDXL}; successor=none; eol=2027-02-10"
 
 
-def test_image_404_after_removal_is_503_with_stable_code(client, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_image_404_after_removal_is_503_with_stable_code(
+    client, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _patch_ovh(monkeypatch, _FakeResponse(404, {"error": {"code": "model_not_found"}}))
     resp = client.post("/v1/images/generations", headers=HEADERS, json={"prompt": "ein Baum"})
     assert resp.status_code == 503
-    assert resp.json()["detail"].startswith("image_generation_unavailable:")
-    assert "2027-02-10" in resp.json()["detail"]
+    assert resp.json()["code"] == "image_generation_unavailable"
+    assert "2027-02-10" in resp.json()["message"]
     assert resp.headers["sunset"] == "Wed, 10 Feb 2027 00:00:00 GMT"
 
 
@@ -83,7 +87,9 @@ def test_image_404_for_model_without_eol_stays_404(client, monkeypatch: pytest.M
     """Gegenprobe: die 503-Sonderbehandlung gilt nur fuer EOL-gelistete Modelle."""
     _patch_ovh(monkeypatch, _FakeResponse(404, {"error": {"code": "model_not_found"}}))
     resp = client.post(
-        "/v1/images/generations", headers=HEADERS, json={"prompt": "x", "model": "irgendein-anderes-modell"}
+        "/v1/images/generations",
+        headers=HEADERS,
+        json={"prompt": "x", "model": "irgendein-anderes-modell"},
     )
     assert resp.status_code == 404
     assert "sunset" not in resp.headers

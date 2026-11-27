@@ -1,4 +1,4 @@
-# AUDITED-PARTIAL-2026-10-16 (orkoprox-rerank-perfekt-1016): nur die Kernpfade geprueft (/v1/rerank, /v1/embeddings, Fehler-Mapping).
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-befund-buendel-1127): nur images_generations, Fehler-Handler und Header-Helfer geprueft (vorher PARTIAL-2026-10-16 rerank/embeddings).
 from __future__ import annotations
 
 import asyncio
@@ -2308,20 +2308,25 @@ async def images_generations(
     if response.status_code == 404 and eol_entry is not None:
         # OVH hat das Bildmodell abgeschaltet (angekuendigtes EOL, kein Nachfolger im
         # Katalog). Ehrlich 503 mit festem Code statt eines durchgereichten 404, den
-        # Konsumenten fuer einen Pfadfehler halten.
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                f"image_generation_unavailable: Modell '{resolved_model}' ist bei OVH nicht mehr "
-                f"verfuegbar (EOL {eol_entry.eol.isoformat()}), ein Nachfolger ist nicht konfiguriert."
+        # Konsumenten fuer einen Pfadfehler halten. Eigene Antwort statt HTTPException:
+        # der HTTPException-Handler verwirft Header und den Fehlercode.
+        err_resp = _error_response(
+            str(request.state.request_id),
+            ProxyError(
+                http_status=503,
+                code="image_generation_unavailable",
+                message=(
+                    f"Modell '{resolved_model}' ist bei OVH nicht mehr verfuegbar "
+                    f"(EOL {eol_entry.eol.isoformat()}), ein Nachfolger ist nicht konfiguriert."
+                ),
             ),
-            headers=eol_headers,
         )
+        err_resp.headers.update(eol_headers)
+        return err_resp
     if response.status_code >= 400:
         raise HTTPException(
             status_code=502 if response.status_code >= 500 else response.status_code,
             detail=f"OVH images.generations error {response.status_code}: {response.text[:300]}",
-            headers=eol_headers,
         )
 
     data = response.json()
