@@ -1,3 +1,4 @@
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-ovh-eol-vision-x-migration-1121): nur MODEL_VISION_HINTS und model_supports_vision geprueft.
 from __future__ import annotations
 
 import json

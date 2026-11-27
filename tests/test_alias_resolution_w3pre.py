@@ -53,7 +53,8 @@ def test_settings_defaults_are_ovh_for_media_aliases():
     assert "ovh/" in s.model_alias_vision, (
         f"Default vision sollte OVH sein, ist {s.model_alias_vision!r}"
     )
-    assert "Qwen2.5-VL-72B" in s.model_alias_vision_x
+    # OVH-EOL-Migration 2026-11-27: Qwen2.5-VL-72B -> qwen3-vl-30b-a3b
+    assert "qwen3-vl-30b-a3b" in s.model_alias_vision_x
     assert "stable-diffusion-xl" in s.model_alias_image
     assert "whisper-large-v3-turbo" in s.model_alias_voice
     assert s.model_alias_voice_hq.endswith("whisper-large-v3")
@@ -62,7 +63,7 @@ def test_settings_defaults_are_ovh_for_media_aliases():
 def test_settings_defaults_text_premium_unchanged():
     """xhigh/reason bleiben auf den OVH-Premium-Modellen."""
     s = _settings()
-    assert "Meta-Llama-3_3-70B" in s.model_alias_xhigh
+    assert "DeepSeek-V4.1-Flash-1017" in s.model_alias_xhigh
     assert "gpt-oss-120b" in s.model_alias_reason
 
 
@@ -101,12 +102,12 @@ def test_resolve_vision_alias_to_ovh_default():
 
 
 def test_resolve_vision_x_alias_to_qwen():
-    """`vision_x` → ovh/Qwen2.5-VL-72B-Instruct (Premium)."""
+    """`vision_x` → ovh/qwen3-vl-30b-a3b (Premium, seit 2026-11-27)."""
     s = _settings()
     registry = ProviderRegistry(settings=s)
     decision = registry._resolve_route_decision("vision_x")
     assert decision.preferred_provider == "ovh"
-    assert decision.preferred_model == "Qwen2.5-VL-72B-Instruct"
+    assert decision.preferred_model == "qwen3-vl-30b-a3b"
 
 
 def test_resolve_image_alias_to_sdxl():
@@ -142,13 +143,13 @@ def test_resolve_dalle3_via_openai_compat_to_sdxl():
     assert decision.preferred_model == "stable-diffusion-xl-base-v10"
 
 
-def test_resolve_xhigh_unchanged_to_llama_70b():
-    """Regression-Check: xhigh-Routing nicht versehentlich kaputt."""
+def test_resolve_xhigh_to_deepseek_flash():
+    """Regression-Check: xhigh-Routing seit OVH-EOL-Migration 2026-11-27 auf DeepSeek."""
     s = _settings()
     registry = ProviderRegistry(settings=s)
     decision = registry._resolve_route_decision("xhigh")
     assert decision.preferred_provider == "ovh"
-    assert decision.preferred_model == "Meta-Llama-3_3-70B-Instruct"
+    assert decision.preferred_model == "DeepSeek-V4.1-Flash-1017"
 
 
 def test_resolve_reason_unchanged_to_gpt_oss_120b():

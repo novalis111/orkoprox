@@ -1,4 +1,4 @@
-# AUDITED-2026-10-16 (orkoprox-rerank-perfekt-1016): Tiefen-Audit, Datei vollstaendig gelesen.
+# AUDITED-PARTIAL-2026-11-27 (orkoprox-ovh-eol-vision-x-migration-1121): nur Alias-/Vision-Abschnitte geprueft.
 from __future__ import annotations
 
 from functools import lru_cache
@@ -219,9 +219,10 @@ class Settings(BaseSettings):
     # Vision-Spezialmodell: Mistral-Small-3.2 ist nativ multimodal (Default).
     # Alias-Map: "vision" → ovh_vision_model, "vision_x" → ovh_vision_premium_model.
     # Mistral-Small-3.2: $0.10/$0.31, 131k ctx, Multimodal.
-    # Qwen2.5-VL-72B: $1.01/$1.01 sym., 32k ctx — a higher-cost vision model.
+    # qwen3-vl-30b-a3b: $0.15/$0.58, 32k ctx (OVH-EOL-Migration 2026-11-27: Nachfolger
+    # von Qwen2.5-VL-72B, EOL 2027-02-10; Golden-Eval docs/ovh_eval/kandidat_vision.json).
     ovh_vision_model: str = "Mistral-Small-3.2-24B-Instruct-2506"
-    ovh_vision_premium_model: str = "Qwen2.5-VL-72B-Instruct"
+    ovh_vision_premium_model: str = "qwen3-vl-30b-a3b"
     # Image-Generation: SDXL kostenlos auf OVH (W3-Pre.3, 2026-05-04).
     # Quirk: `n` Parameter NICHT supported — fuer mehrere Bilder Parallel-Calls.
     ovh_image_model: str = "stable-diffusion-xl-base-v10"
@@ -266,7 +267,9 @@ class Settings(BaseSettings):
     # for premium quality on complex plans; Mistral-Nemo as the cheap-fast tier
     # (benchmark 2026-07-17: classify 90% vs 70%, p50 1.0s vs 7.2s vs Mistral-7B
     # at ~equal cost — orko/registry/llm_model_benchmarks.jsonl).
-    model_alias_xhigh: str = "ovh/Meta-Llama-3_3-70B-Instruct"
+    # xhigh/report: DeepSeek-V4.1-Flash-1017 (OVH-EOL-Migration 2026-11-27, Llama-3.3-70B
+    # wird zum 2027-02-10 abgekuendigt; Beleg docs/ovh_eval/kandidat_text.json).
+    model_alias_xhigh: str = "ovh/DeepSeek-V4.1-Flash-1017"
     model_alias_high: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_medium: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_low: str = "ovh/Mistral-Nemo-Instruct-2407"
@@ -291,7 +294,7 @@ class Settings(BaseSettings):
     model_alias_compose: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_chat: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_reason: str = "ovh/gpt-oss-120b"
-    model_alias_report: str = "ovh/Meta-Llama-3_3-70B-Instruct"
+    model_alias_report: str = "ovh/DeepSeek-V4.1-Flash-1017"
 
     # Three finer-grained reasoning tiers between `chat` (often too weak for
     # reasoning) and `reason`/`xhigh` (often oversized). Pricing + token-weights
@@ -334,11 +337,13 @@ class Settings(BaseSettings):
     reasoning_min_tokens: int = 8000
 
     # Vision/OCR: Mistral-Small-3.2-24B (multimodal, 131k ctx, $0.10/$0.31).
-    # Premium-Vision (vision_x): Qwen2.5-VL-72B (32k ctx, $1.01 sym., teuerstes
-    # OVH-Modell — explizit anfordern, kein Default).
+    # Premium-Vision (vision_x): qwen3-vl-30b-a3b (32k ctx, $0.15/$0.58) seit
+    # 2026-11-27, vorher Qwen2.5-VL-72B ($1.01 sym., EOL 2027-02-10). Notfall-
+    # kandidat (beste Qualitaet im Golden-Eval, aber Quota-Gewicht 10.29x):
+    # ovh/Qwen3.8-27B. Explizit anfordern, kein Default.
     model_alias_ocr: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_vision: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
-    model_alias_vision_x: str = "ovh/Qwen2.5-VL-72B-Instruct"
+    model_alias_vision_x: str = "ovh/qwen3-vl-30b-a3b"
     # Image-Generation (W3-Pre.3, 2026-05-04): SDXL kostenlos auf OVH.
     # `n`-Parameter wird abgelehnt → Konsumenten parallel callen wenn mehrere
     # Bilder gewuenscht.

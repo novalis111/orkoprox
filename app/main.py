@@ -2334,8 +2334,8 @@ async def vision_analyze(
     Model-Aliases:
     - "vision" oder None  → Mistral-Small-3.2-24B (Default, 131k ctx,
       $0.10/$0.31/M, multimodal)
-    - "vision_x"           → Qwen2.5-VL-72B-Instruct (Premium, 32k ctx,
-      $1.01/M sym., teuerstes OVH-Modell — explizit anfordern)
+    - "vision_x"           → qwen3-vl-30b-a3b (Premium, 32k ctx,
+      $0.15/$0.58/M — explizit anfordern; seit 2026-11-27, vorher Qwen2.5-VL-72B)
 
     Returns: OpenAI-Spec-kompatibel mit zusaetzlichem `description`-Feld
     fuer Backward-Compat:

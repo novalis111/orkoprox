@@ -96,6 +96,17 @@ OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
         "prompt": 0.00000101, "completion": 0.00000101,
         "image": 0.0, "request": 0.0,
     },
+    # 2026-11-27 (OVH-EOL-Migration, Live-Katalog GET /v1/models): neue Alias-Ziele.
+    # qwen3-vl-30b-a3b = vision_x (Nachfolger Qwen2.5-VL-72B), 32k ctx.
+    "qwen3-vl-30b-a3b": {
+        "prompt": 0.00000015, "completion": 0.00000058,
+        "image": 0.0, "request": 0.0,
+    },
+    # DeepSeek-V4.1-Flash-1017 = xhigh + report (Nachfolger Llama-3.3-70B), 1M ctx.
+    "DeepSeek-V4.1-Flash-1017": {
+        "prompt": 0.00000031, "completion": 0.00000125,
+        "image": 0.0, "request": 0.0,
+    },
     "gpt-oss-20b": {
         "prompt": 0.00000005, "completion": 0.00000018,
         "image": 0.0, "request": 0.0,
@@ -265,7 +276,7 @@ OVH_AUDIO_PRICING_USD: Final[dict[str, float]] = {
 # durchlaufen hat. Live-Befund 2026-05-06: Alias-Calls koennen sonst Tokens
 # zaehlen, aber `cost_micro_usd` bleibt 0.
 OVH_PRICING_MODEL_ALIASES: Final[dict[str, str]] = {
-    "xhigh": "Meta-Llama-3_3-70B-Instruct",
+    "xhigh": "DeepSeek-V4.1-Flash-1017",
     "high": "Mistral-Small-3.2-24B-Instruct-2506",
     "medium": "Mistral-Small-3.2-24B-Instruct-2506",
     "low": "Mistral-Nemo-Instruct-2407",
@@ -274,10 +285,10 @@ OVH_PRICING_MODEL_ALIASES: Final[dict[str, str]] = {
     "compose": "Mistral-Small-3.2-24B-Instruct-2506",
     "chat": "Mistral-Small-3.2-24B-Instruct-2506",
     "reason": "gpt-oss-120b",
-    "report": "Meta-Llama-3_3-70B-Instruct",
+    "report": "DeepSeek-V4.1-Flash-1017",
     "ocr": "Mistral-Small-3.2-24B-Instruct-2506",
     "vision": "Mistral-Small-3.2-24B-Instruct-2506",
-    "vision_x": "Qwen2.5-VL-72B-Instruct",
+    "vision_x": "qwen3-vl-30b-a3b",
     "image": "stable-diffusion-xl-base-v10",
     "voice": "whisper-large-v3-turbo",
     "voice_hq": "whisper-large-v3",
@@ -438,6 +449,8 @@ MODEL_TOKEN_WEIGHT: Final[dict[str, float]] = {
     "Qwen3.6-27B": 10.29,  # 2026-07-19: max(0.47,3.19)/M / 0.31 Anker
     "Qwen3.8-27B": 10.29,  # 2026-09-18: preisgleich zu 3.6 -> gleiches Gewicht
     "Qwen2.5-VL-72B-Instruct": 3.3,
+    "qwen3-vl-30b-a3b": 1.87,  # 2026-11-27: max(0.15,0.58)/M / 0.31 Anker
+    "DeepSeek-V4.1-Flash-1017": 4.03,  # 2026-11-27: max(0.31,1.25)/M / 0.31 Anker
     "gpt-oss-20b": 0.6,
     "gpt-oss-120b": 1.5,
     "bge-m3": 0.05,
