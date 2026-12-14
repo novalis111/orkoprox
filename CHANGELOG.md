@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Changed
 - Alias `low` and price aliases `low`/`classify` now point to
   `Mistral-Small-3.2-24B-Instruct-2506`; `Mistral-Nemo-Instruct-2407` (removed by OVH,
