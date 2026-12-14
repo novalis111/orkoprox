@@ -8,6 +8,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.providers.base import ProviderCapabilities
 from app.providers.capability_matrix import parse_capability_overrides
+from app.services.content_moderation import (
+    GUARD_POST_TIMEOUT_DEFAULT_S,
+    GUARD_PRE_TIMEOUT_DEFAULT_S,
+)
 
 
 class Settings(BaseSettings):
@@ -507,8 +511,12 @@ class Settings(BaseSettings):
     guard_enabled: bool = True
     guard_pre_model: str = "Qwen3Guard-Gen-0.6B"
     guard_post_model: str = "Qwen3Guard-Gen-8B"
-    guard_pre_timeout_s: float = 2.0
-    guard_post_timeout_s: float = 3.0
+    # Defaults + Herleitung aus Messungen: app/services/content_moderation.py
+    # (GUARD_PRE_TIMEOUT_DEFAULT_S / GUARD_POST_TIMEOUT_DEFAULT_S). Post-Guard am
+    # gemessenen p99 von Qwen3Guard-Gen-8B (2026-12-14: 39.2 s -> 40 s); bis 0.3.1
+    # waren es 3.0 s, und 57 % der Post-Checks liefen fail-open durch.
+    guard_pre_timeout_s: float = GUARD_PRE_TIMEOUT_DEFAULT_S
+    guard_post_timeout_s: float = GUARD_POST_TIMEOUT_DEFAULT_S
     # Allowlist of API keys that may skip the guard layer (e.g. internal,
     # already-PII-aware tooling). Comma-separated.
     guard_bypass_keys: str = ""

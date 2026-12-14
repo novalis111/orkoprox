@@ -65,6 +65,7 @@ from app.services.content_moderation import (
     GuardDecision,
     check_safety_post,
     check_safety_pre,
+    render_guard_metrics,
 )
 from app.token_metering import TokenMeteringService, KeyConfig
 from app.schemas import ChatCompletionsRequest, EmbeddingsRequest, RerankRequest
@@ -949,7 +950,8 @@ async def metrics() -> PlainTextResponse:
             message="metrics endpoint disabled",
         )
     return PlainTextResponse(
-        metrics_store.render_prometheus(), media_type="text/plain; version=0.0.4"
+        metrics_store.render_prometheus() + render_guard_metrics(),
+        media_type="text/plain; version=0.0.4",
     )
 
 
