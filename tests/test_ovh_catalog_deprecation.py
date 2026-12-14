@@ -27,8 +27,9 @@ from app.providers.router import (
 
 RETIRED = {
     "Qwen3-32B": "gpt-oss-120b",
-    "Llama-3.1-8B-Instruct": "Mistral-Nemo-Instruct-2407",
-    "Mistral-7B-Instruct-v0.3": "Mistral-Nemo-Instruct-2407",
+    "Llama-3.1-8B-Instruct": "Mistral-Small-3.2-24B-Instruct-2506",
+    "Mistral-7B-Instruct-v0.3": "Mistral-Small-3.2-24B-Instruct-2506",
+    "Mistral-Nemo-Instruct-2407": "Mistral-Small-3.2-24B-Instruct-2506",
     "Qwen3-Coder-30B-A3B-Instruct": "gpt-oss-120b",
 }
 
@@ -56,7 +57,7 @@ def test_retired_model_name_is_case_insensitive() -> None:
 
 @pytest.mark.parametrize(
     "live_model",
-    ["gpt-oss-120b", "Mistral-Nemo-Instruct-2407", "Qwen3.5-397B-A17B", "Qwen3.8-27B"],
+    ["gpt-oss-120b", "Mistral-Small-3.2-24B-Instruct-2506", "Qwen3.5-397B-A17B", "Qwen3.8-27B"],
 )
 def test_live_model_is_not_redirected(live_model: str) -> None:
     provider, model, deprecation = _registry().resolve_target(live_model)
@@ -85,7 +86,7 @@ def test_retired_models_are_gone_from_static_price_list() -> None:
 
 def test_pricing_follows_successor_for_retired_model() -> None:
     assert resolve_pricing_model("Qwen3-32B") == "gpt-oss-120b"
-    assert resolve_pricing_model("ovh/Llama-3.1-8B-Instruct") == "Mistral-Nemo-Instruct-2407"
+    assert resolve_pricing_model("ovh/Llama-3.1-8B-Instruct") == "Mistral-Small-3.2-24B-Instruct-2506"
 
 
 def test_no_pricing_alias_points_to_retired_model() -> None:

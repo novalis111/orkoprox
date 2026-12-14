@@ -65,7 +65,6 @@ def test_ovh_pricing_module_has_all_known_models() -> None:
     from app.providers.ovh_pricing import OVH_MODEL_PRICING_USD
 
     expected = {
-        "Mistral-Nemo-Instruct-2407",
         "Mistral-Small-3.2-24B-Instruct-2506",
         "Meta-Llama-3_3-70B-Instruct",
         "gpt-oss-20b",

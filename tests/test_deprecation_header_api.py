@@ -37,14 +37,14 @@ def test_second_retired_model_also_redirected(ovh_mock) -> None:
     # die Bare-Aufloesung gegen den echten Primary beweist test_ovh_catalog_deprecation.
     resp = _post(ovh_mock, "ovh/Llama-3.1-8B-Instruct")
     assert resp.status_code == 200
-    assert "successor=Mistral-Nemo-Instruct-2407" in resp.headers["x-orkoprox-model-deprecated"]
-    assert resp.json()["model"] == "Mistral-Nemo-Instruct-2407"
+    assert "successor=Mistral-Small-3.2-24B-Instruct-2506" in resp.headers["x-orkoprox-model-deprecated"]
+    assert resp.json()["model"] == "Mistral-Small-3.2-24B-Instruct-2506"
 
 
 def test_retired_model_stream_carries_header(ovh_mock) -> None:
     resp = _post(ovh_mock, "ovh/Mistral-7B-Instruct-v0.3", stream=True)
     assert resp.status_code == 200
-    assert "successor=Mistral-Nemo-Instruct-2407" in resp.headers["x-orkoprox-model-deprecated"]
+    assert "successor=Mistral-Small-3.2-24B-Instruct-2506" in resp.headers["x-orkoprox-model-deprecated"]
     assert "[DONE]" in resp.text
 
 

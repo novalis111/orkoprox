@@ -170,7 +170,7 @@ class Repo:
     image_ersatz: list[str] = field(default_factory=list)  # konfigurierte Bild-Ersatz-Backends (Env dieses Hosts)
 
 
-def load_repo(repo: Path) -> Repo:
+def load_repo(repo: Path, heute: dt.date | None = None) -> Repo:
     """Importiert Katalog und Settings aus dem orkoprox-Repo (nur lesend)."""
     if not (repo / "app" / "providers" / "ovh_pricing.py").is_file():
         raise CheckError(f"orkoprox-Repo nicht gefunden: {repo} (--repo setzen)")
@@ -227,7 +227,7 @@ def load_repo(repo: Path) -> Repo:
         add(f"nachfolger von {old}", new)
     return Repo(
         path=repo,
-        pricing=effective_pricing_table(),  # inkl. angekuendigter Preise ab Stichtag
+        pricing=effective_pricing_table(on=heute),  # inkl. angekuendigter Preise ab Stichtag (--preis-stichtag)
         targets=targets,
         chat_aliases=alias_map,
         deprecated=deprecated,
@@ -599,6 +599,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--orko-scripts", type=Path, default=DEFAULT_ORKO_SCRIPTS)
     p.add_argument("--heute", type=dt.date.fromisoformat, default=None, metavar="JJJJ-MM-TT",
                    help="Stichtag fuer die EOL-Pruefung (Default: heute; fuer Tests/Sabotage-Probe)")
+    p.add_argument("--preis-stichtag", type=dt.date.fromisoformat, default=None, metavar="JJJJ-MM-TT",
+                   help="Stichtag fuer angekuendigte Preise (Default: heute; Tests setzen ihn fest, sonst kippen sie am Stichtag)")
     p.add_argument("--simuliere-abgang", action="append", default=[], metavar="MODELL",
                    help="Sabotage-Probe: Modell aus der Live-Liste entfernen (Exit muss 1 sein)")
     p.add_argument("--simuliere-neuzugang", action="append", default=[], metavar="MODELL",
@@ -608,7 +610,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run(args: argparse.Namespace) -> tuple[Report, dict[str, dict[str, Any]] | None, Repo | None]:
     rep = Report()
-    repo = load_repo(args.repo)
+    repo = load_repo(args.repo, args.preis_stichtag)
     if args.live_json:
         try:
             live = parse_live(json.loads(args.live_json.read_text(encoding="utf-8")), source=str(args.live_json))

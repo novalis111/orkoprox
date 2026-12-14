@@ -8,6 +8,8 @@ OVH pricing updates.
 
 from __future__ import annotations
 
+from datetime import date
+
 import logging
 
 import pytest
@@ -321,16 +323,23 @@ def test_billable_tokens_qwen_vl_is_most_expensive():
 
 
 def test_billable_tokens_guard_models_free():
-    """Guard-Modelle = 0× → ziehen NICHTS vom Budget."""
+    """Guard-Modelle = 0× bis zum angekuendigten Preis-Stichtag → ziehen NICHTS vom Budget.
+
+    Der Stichtag ist fest gesetzt: ohne ``on=`` kippte dieser Test am 10.12.2026 von selbst.
+    Das Verhalten AB dem Stichtag beweist test_ovh_guard_announced_price.py.
+    """
+    vor_stichtag = date(2026, 12, 9)
     assert billable_tokens(
         "Qwen3Guard-Gen-0.6B",
         prompt_tokens=10_000,
         completion_tokens=200,
+        on=vor_stichtag,
     ) == 0
     assert billable_tokens(
         "Qwen3Guard-Gen-8B",
         prompt_tokens=10_000,
         completion_tokens=200,
+        on=vor_stichtag,
     ) == 0
 
 

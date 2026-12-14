@@ -114,6 +114,8 @@ ovh_catalog = OvhLiveCatalog(
     ttl_seconds=settings.ovh_catalog_ttl_seconds,
     timeout_seconds=settings.ovh_catalog_timeout_seconds,
 )
+# Laufzeit-Fallback: verschwindet ein Alias-Ziel bei OVH, weicht der Router auf ein lebendes Modell aus.
+provider_registry.ovh_live_catalog = ovh_catalog
 
 _metering_redis = None
 if settings.redis_url:

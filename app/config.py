@@ -272,7 +272,10 @@ class Settings(BaseSettings):
     model_alias_xhigh: str = "ovh/DeepSeek-V4.1-Flash-1017"
     model_alias_high: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_medium: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
-    model_alias_low: str = "ovh/Mistral-Nemo-Instruct-2407"
+    # 2026-12-14: Mistral-Nemo ist bei OVH entfernt (Live-Katalog, Probeaufruf `low` -> HTTP 502).
+    # `low` zeigt bis zu einem Handvergleich der Neuzugaenge (laguna-xs-2.1, nemotron3-nano-30b,
+    # gemma-4-26b-a4b) auf das belegte Standardmodell: lieber etwas teurer als tot.
+    model_alias_low: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
 
     # Local-first tier (persona-forge, Runbook §2): local/classify/draft run on
     # kringer (Ollama) so the bulk classification/tagging/drafting workload stays

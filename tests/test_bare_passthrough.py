@@ -6,7 +6,7 @@ nutzen koennen, auch neue/ungelistete — genau wie bei OpenAI/OpenRouter.
 
 Vorher: ein bare Roh-Name ohne `ovh/`-Prefix, der weder bekannter Alias
 noch bekannter Provider-Prefix ist, wurde ueber route_key=="default" still
-auf `model_alias_low` (Mistral-Nemo) umgebogen — der Client bekam ein
+auf `model_alias_low` (damals Mistral-Nemo) umgebogen — der Client bekam ein
 schwaecheres Modell ohne Fehler/Warnung.
 
 Nachher: nur der echte leere/`default`/`auto`/`free-model`-Sentinel faellt
@@ -36,7 +36,7 @@ def test_bare_unknown_model_passthrough_to_ovh_not_low():
     decision = registry._resolve_route_decision("Qwen3.5-397B-A17B")
     assert decision.preferred_provider == "ovh"
     assert decision.preferred_model == "Qwen3.5-397B-A17B"
-    assert "Mistral-Nemo" not in decision.preferred_model
+    assert decision.preferred_model != s.model_alias_low.split("/", 1)[1]
 
 
 def test_bare_unknown_model_matches_prefixed_passthrough():
@@ -76,7 +76,7 @@ def test_empty_string_falls_back_to_low():
     registry = ProviderRegistry(settings=s)
     decision = registry._resolve_route_decision("")
     assert decision.preferred_provider == "ovh"
-    assert "Mistral-Nemo" in decision.preferred_model
+    assert decision.preferred_model == s.model_alias_low.split("/", 1)[1]
 
 
 def test_default_sentinel_falls_back_to_low():
@@ -84,7 +84,7 @@ def test_default_sentinel_falls_back_to_low():
     registry = ProviderRegistry(settings=s)
     decision = registry._resolve_route_decision("default")
     assert decision.preferred_provider == "ovh"
-    assert "Mistral-Nemo" in decision.preferred_model
+    assert decision.preferred_model == s.model_alias_low.split("/", 1)[1]
 
 
 def test_auto_sentinel_falls_back_to_low():
@@ -92,7 +92,7 @@ def test_auto_sentinel_falls_back_to_low():
     registry = ProviderRegistry(settings=s)
     decision = registry._resolve_route_decision("auto")
     assert decision.preferred_provider == "ovh"
-    assert "Mistral-Nemo" in decision.preferred_model
+    assert decision.preferred_model == s.model_alias_low.split("/", 1)[1]
 
 
 def test_free_model_sentinel_falls_back_to_low():
@@ -100,7 +100,7 @@ def test_free_model_sentinel_falls_back_to_low():
     registry = ProviderRegistry(settings=s)
     decision = registry._resolve_route_decision("free-model")
     assert decision.preferred_provider == "ovh"
-    assert "Mistral-Nemo" in decision.preferred_model
+    assert decision.preferred_model == s.model_alias_low.split("/", 1)[1]
 
 
 def test_whitespace_only_falls_back_to_low():
@@ -110,7 +110,7 @@ def test_whitespace_only_falls_back_to_low():
     registry = ProviderRegistry(settings=s)
     decision = registry._resolve_route_decision("   ")
     assert decision.preferred_provider == "ovh"
-    assert "Mistral-Nemo" in decision.preferred_model
+    assert decision.preferred_model == s.model_alias_low.split("/", 1)[1]
 
 
 # ─── Regression: bekannte Aliase/Prefixe unveraendert ──────────────────

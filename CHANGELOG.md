@@ -7,7 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Alias `low` and price aliases `low`/`classify` now point to
+  `Mistral-Small-3.2-24B-Instruct-2506`; `Mistral-Nemo-Instruct-2407` (removed by OVH,
+  alias `low` answered HTTP 502 on 2026-12-14) moved to the retired list. Ten new OVH
+  models added to the price table.
+- `scripts/ovh_modell_drift.py`: new `--preis-stichtag` (date for announced prices). Tests pin
+  it; ten tests had silently turned red on 2026-12-10 because they used the real date.
+
 ### Added
+- **Runtime fallback when an OVH model disappears** — OVH removes models without notice.
+  On the request path the router now checks the verified live catalog (`OvhLiveCatalog`,
+  TTL cache) and, if the resolved OVH model is gone, switches to the first living candidate:
+  the route's `MODEL_ALIAS_FALLBACK_<TIER>`, then `medium`, then `reason`. The switch is
+  visible (`x-orkoprox-model-deprecated` header, log line). Without a verified catalog
+  nothing is rerouted. `/v1/models` keeps reporting the dead target under
+  `unavailable_aliases`.
 - **Image backend chain with EU replacement for the SDXL end-of-life** — OVH retires
   `stable-diffusion-xl-base-v10` on 2027-02-10 without an image successor. The `image`
   alias now walks `IMAGE_BACKEND_CHAIN` (`ovh,mistral_lp,eu_image`): Mistral's agents

@@ -57,15 +57,21 @@ _DEPRECATED: Final[tuple[DeprecatedModel, ...]] = (
     ),
     DeprecatedModel(
         name="Llama-3.1-8B-Instruct",
-        successor="Mistral-Nemo-Instruct-2407",
+        successor="Mistral-Small-3.2-24B-Instruct-2506",
         since="2026-07-17",
         reason="bei OVH entfernt (model_not_found); kleines Tier",
     ),
     DeprecatedModel(
         name="Mistral-7B-Instruct-v0.3",
-        successor="Mistral-Nemo-Instruct-2407",
+        successor="Mistral-Small-3.2-24B-Instruct-2506",
         since="2026-10-16",
         reason="bei OVH entfernt; Nemo ist 6x schneller und klassifiziert besser",
+    ),
+    DeprecatedModel(
+        name="Mistral-Nemo-Instruct-2407",
+        successor="Mistral-Small-3.2-24B-Instruct-2506",
+        since="2026-12-14",
+        reason="bei OVH entfernt (Live-Katalog 14.12., Alias low lieferte HTTP 502); Neuzugaenge nicht evaluiert",
     ),
     DeprecatedModel(
         name="Qwen3-Coder-30B-A3B-Instruct",
@@ -230,6 +236,12 @@ class OvhLiveCatalog:
         return CatalogSnapshot(
             "stale", self._ids, self._fetched_at, age, self._last_error or "TTL abgelaufen"
         )
+
+    def peek(self) -> CatalogSnapshot:
+        """Letzter bekannter Stand OHNE Netzabruf (fuer den synchronen Routing-Pfad)."""
+        if not self._enabled:
+            return _unverified("Live-Katalog abgeschaltet (OVH_CATALOG_LIVE_ENABLED=false)")
+        return self._snapshot(time.time())
 
     def _fresh(self, now: float) -> bool:
         """Letzter Abruf war erfolgreich und liegt innerhalb des TTL."""

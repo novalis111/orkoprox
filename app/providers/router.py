@@ -28,7 +28,7 @@ from app.providers.capability_matrix import (
 from app.providers.hedging import hedge_delay_seconds, hedged
 from app.providers.ollama import OllamaProvider
 from app.providers.openai_compatible import OpenAICompatibleProvider
-from app.providers.ovh_catalog import DeprecatedModel, find_deprecated_model
+from app.providers.ovh_catalog import DeprecatedModel, OvhLiveCatalog, find_deprecated_model
 from app.providers.reranker import RerankEngine, RerankerProvider
 from app.providers.stub import StubProvider
 
@@ -243,6 +243,8 @@ class ProviderRegistry:
         self.settings = settings
         self._providers: dict[str, BaseProvider] = {}
         self._state: dict[str, _ProviderState] = {}
+        # Von main.py gesetzt. None (Tests, Einbettung ohne Katalog) = kein Laufzeit-Fallback.
+        self.ovh_live_catalog: OvhLiveCatalog | None = None
 
     def _build_provider(self, name: str) -> BaseProvider:
         if name == "ovh":
@@ -384,6 +386,81 @@ class ProviderRegistry:
             route_key=decision.route_key,
             deprecation=retired,
         )
+
+    def _live_fallback_candidates(self, route_key: str) -> list[str]:
+        """OVH-Modelle, auf die ein verschwundenes Ziel ausweichen darf, in Reihenfolge.
+
+        1. das fuer die Route konfigurierte Ausweichmodell (``MODEL_ALIAS_FALLBACK_<TIER>``),
+        2. das Standardmodell (``medium``), 3. das Denkmodell (``reason``).
+        Nur OVH-Ziele: der Fallback wechselt nie still den Anbieter.
+        """
+        aliases = self.settings.model_alias_map
+        candidates: list[str] = []
+        for target in (
+            self.settings.fallback_model_alias_map.get((route_key or "").lower()) or "",
+            aliases.get("medium") or "",
+            aliases.get("reason") or "",
+        ):
+            target = target.strip()
+            if "/" not in target:
+                continue
+            prefix, model = target.split("/", 1)
+            if PROVIDER_ALIASES.get(prefix, prefix) != "ovh":
+                continue
+            if model and model not in candidates:
+                candidates.append(model)
+        return candidates
+
+    def _apply_live_fallback(self, decision: _RouteDecision) -> _RouteDecision:
+        """Ziel fehlt im verifizierten OVH-Live-Katalog -> auf ein lebendes Modell ausweichen.
+
+        Vorfall 2026-12-14: OVH nahm Mistral-Nemo heraus, der Alias ``low`` lieferte HTTP 502,
+        bis jemand den Code aenderte. OVH entfernt Modelle ohne Vorwarnung; die statische
+        Nachfolger-Liste (``OVH_DEPRECATED_MODELS``) hinkt dem immer hinterher. Diese Stufe
+        faengt den Tag X ab. Sie greift NUR, wenn der Katalog verifiziert ist (``live`` oder
+        ``stale``) — ohne guten Stand wird nichts umgebogen. Die Umleitung ist sichtbar:
+        gleicher Antwort-Header wie bei bekannten Abgaengen, dazu ein Log-Ereignis.
+        """
+        catalog = self.ovh_live_catalog
+        if catalog is None or decision.preferred_provider != "ovh":
+            return decision
+        snapshot = catalog.peek()
+        if not snapshot.verified or snapshot.has(decision.preferred_model):
+            return decision
+        for candidate in self._live_fallback_candidates(decision.route_key):
+            if candidate != decision.preferred_model and snapshot.has(candidate):
+                logger.warning(
+                    "OVH-Modell %s fehlt im Live-Katalog (%s) — Laufzeit-Fallback auf %s (Route %s)",
+                    decision.preferred_model, snapshot.status, candidate, decision.route_key,
+                )
+                return _RouteDecision(
+                    preferred_provider=decision.preferred_provider,
+                    preferred_model=candidate,
+                    route_key=decision.route_key,
+                    deprecation=DeprecatedModel(
+                        name=decision.preferred_model,
+                        successor=candidate,
+                        since=time.strftime("%Y-%m-%d", time.gmtime(snapshot.fetched_at or time.time())),
+                        reason="im OVH-Live-Katalog nicht vorhanden; Laufzeit-Fallback",
+                    ),
+                )
+        return decision
+
+    async def _resolve_route_for_request(self, raw_model: str) -> _RouteDecision:
+        """Routenauflösung fuer echte Anfragen: Live-Katalog auffrischen (TTL-Cache), dann ausweichen.
+
+        ``resolve_target`` (Modellliste, Diagnose) bleibt bewusst OHNE diese Stufe: dort soll
+        ein totes Alias-Ziel als ``unavailable_aliases`` sichtbar bleiben, nicht verdeckt werden.
+        """
+        decision = self._resolve_route_decision(raw_model)
+        catalog = self.ovh_live_catalog
+        if catalog is None or decision.preferred_provider != "ovh":
+            return decision
+        try:
+            await catalog.snapshot()
+        except Exception:  # der Katalog darf nie eine Anfrage kippen
+            logger.warning("OVH-Live-Katalog: Auffrischen im Anfragepfad scheiterte", exc_info=True)
+        return self._apply_live_fallback(decision)
 
     def resolve_target(self, raw_model: str) -> tuple[str, str, DeprecatedModel | None]:
         """Oeffentlich: ``(provider, upstream_modell, deprecation)`` zu einem Alias/Namen."""
@@ -1206,7 +1283,7 @@ class ProviderRegistry:
         payload: dict[str, Any],
         ctx: ProviderRequestContext,
     ) -> tuple[str, str, dict[str, Any], dict[str, Any]]:
-        route = self._resolve_route_decision(raw_model)
+        route = await self._resolve_route_for_request(raw_model)
         provider_name = route.preferred_provider
         resolved_model = route.preferred_model
         fallback_chain = self._fallback_chain_for_route(provider_name, route.route_key)
@@ -1740,7 +1817,7 @@ class ProviderRegistry:
         payload: dict[str, Any],
         ctx: ProviderRequestContext,
     ) -> tuple[str, str, AsyncIterator[bytes], dict[str, Any]]:
-        route = self._resolve_route_decision(raw_model)
+        route = await self._resolve_route_for_request(raw_model)
         provider_name = route.preferred_provider
         resolved_model = route.preferred_model
         fallback_chain = self._fallback_chain_for_route(provider_name, route.route_key)

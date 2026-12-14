@@ -83,7 +83,10 @@ _HEUTE = "2026-11-27"
 
 def _run(env: dict[str, Path], *extra: str) -> int:
     heute = [] if "--heute" in extra else ["--heute", _HEUTE]
-    return drift.main(["--live-json", str(env["live"]), "--cheatsheet", str(env["cheat"]), *heute, *extra])
+    # Preis-Stichtag fest: die Live-Fixture traegt die Katalogpreise VOR jeder angekuendigten Aenderung.
+    # Ohne das kippten neun Tests am 10.12.2026 (Guard-Preise), ohne dass sich Code geaendert haette.
+    preis = [] if "--preis-stichtag" in extra else ["--preis-stichtag", _HEUTE]
+    return drift.main(["--live-json", str(env["live"]), "--cheatsheet", str(env["cheat"]), *heute, *preis, *extra])
 
 
 # ─── Exit 0 / 1 / 3 ───────────────────────────────────────────────────────
@@ -106,7 +109,7 @@ def test_sabotage_artificial_removal_is_exit_1(env: dict[str, Path], capsys: pyt
 
 
 def test_real_removal_in_live_list_is_exit_1(env: dict[str, Path]) -> None:
-    env["live"].write_text(json.dumps(_live_payload(drop={"Mistral-Nemo-Instruct-2407"})), encoding="utf-8")
+    env["live"].write_text(json.dumps(_live_payload(drop={"gpt-oss-20b"})), encoding="utf-8")
     assert _run(env, "--ohne-probe") == 1
 
 

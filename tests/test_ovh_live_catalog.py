@@ -17,7 +17,7 @@ import pytest
 
 from app.providers.ovh_catalog import CatalogSnapshot, OvhLiveCatalog
 
-LIVE_IDS = ["gpt-oss-120b", "gpt-oss-20b", "Mistral-Nemo-Instruct-2407", "Qwen3.8-27B"]
+LIVE_IDS = ["gpt-oss-120b", "gpt-oss-20b", "Mistral-Small-3.2-24B-Instruct-2506", "Qwen3.8-27B"]
 
 
 def _body(ids: list[str]) -> dict[str, Any]:
@@ -207,7 +207,6 @@ def test_models_payload_has_no_phantom_ovh_models_when_live(client: Any) -> None
         {
             "gpt-oss-120b",
             "gpt-oss-20b",
-            "Mistral-Nemo-Instruct-2407",
             "Mistral-Small-3.2-24B-Instruct-2506",
             "Meta-Llama-3_3-70B-Instruct",
             "Qwen3.5-9B",
@@ -232,7 +231,7 @@ def test_models_payload_has_no_phantom_ovh_models_when_live(client: Any) -> None
 def test_models_payload_hides_aliases_whose_target_is_gone(client: Any) -> None:
     from app import main
 
-    live = frozenset({"Mistral-Nemo-Instruct-2407"})  # gpt-oss-120b fehlt bewusst
+    live = frozenset({"Mistral-Small-3.2-24B-Instruct-2506"})  # gpt-oss-120b fehlt bewusst
     payload = main._build_models_payload(CatalogSnapshot("live", live, time.time(), 1.0, None))
     ids = _ids(payload)
     assert "reason" not in ids

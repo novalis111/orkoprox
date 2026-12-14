@@ -53,8 +53,54 @@ _warned_unpriced_models: set[str] = set()
 # Entspricht $/1e6 fuer "pro 1M tokens".
 # Beispiel: Mistral-Nemo prompt=0.00000014 USD/token = $0.14/M Tokens.
 OVH_MODEL_PRICING_USD: Final[dict[str, dict[str, float]]] = {
-    "Mistral-Nemo-Instruct-2407": {
-        "prompt": 0.00000014, "completion": 0.00000014,
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "Olala-v1.0-mini-7A1B": {
+        "prompt": 0.0, "completion": 0.0,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "Olala-v1.0-summarise": {
+        "prompt": 0.0, "completion": 0.0,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "Olala-v1.0-translate": {
+        "prompt": 0.0, "completion": 0.0,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "clef-flash": {
+        "prompt": 0.00000004, "completion": 0.0,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "gemma-4-26b-a4b": {
+        "prompt": 0.0000001, "completion": 0.00000041,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "laguna-xs-2.1": {
+        "prompt": 0.00000006, "completion": 0.00000012,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "nemotron3-nano-30b": {
+        "prompt": 0.00000006, "completion": 0.00000023,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "nemotron3-omni-30b": {
+        "prompt": 0.00000019, "completion": 0.00000057,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "qwen3.6-35b-a3b": {
+        "prompt": 0.0000002, "completion": 0.00000133,
+        "image": 0.0, "request": 0.0,
+    },
+    # 2026-12-14 Neuzugang bei OVH (Drift-Wache)
+    "solaria-3": {
+        "prompt": 0.0, "completion": 0.0,
         "image": 0.0, "request": 0.0,
     },
     "Mistral-Small-3.2-24B-Instruct-2506": {
@@ -216,6 +262,11 @@ _GUARD_PRICE_SOURCE: Final[str] = (
     "OVH-Mail 2026-11-10 (0,01/0,10 EUR je Mio Token ab 2026-12-10); "
     "Zuordnung nach Modellgroesse ANGENOMMEN, nicht von OVH bestaetigt"
 )
+# 2026-12-14, Pruefung gegen den Live-Katalog: OVH fuehrt beide Guard-Modelle dort weiter
+# mit Preis 0. Ob OVH trotzdem seit dem 10.12. berechnet (Katalogfeld haengt nach) oder die
+# Ankuendigung verschoben hat, ist NICHT geklaert — das zeigt erst die OVH-Rechnung. Bis dahin
+# bleibt die angekuendigte Ueberlagerung stehen (lieber Kontingent zu vorsichtig als Kosten
+# uebersehen); die Drift-Wache meldet die Abweichung weiter als Preis-Drift.
 OVH_ANNOUNCED_PRICES: Final[dict[str, AnnouncedPrice]] = {
     "Qwen3Guard-Gen-0.6B": AnnouncedPrice(date(2026, 12, 10), 0.01, 0.01, _GUARD_PRICE_SOURCE),
     "Qwen3Guard-Gen-8B": AnnouncedPrice(date(2026, 12, 10), 0.10, 0.10, _GUARD_PRICE_SOURCE),
@@ -279,8 +330,8 @@ OVH_PRICING_MODEL_ALIASES: Final[dict[str, str]] = {
     "xhigh": "DeepSeek-V4.1-Flash-1017",
     "high": "Mistral-Small-3.2-24B-Instruct-2506",
     "medium": "Mistral-Small-3.2-24B-Instruct-2506",
-    "low": "Mistral-Nemo-Instruct-2407",
-    "classify": "Mistral-Nemo-Instruct-2407",
+    "low": "Mistral-Small-3.2-24B-Instruct-2506",
+    "classify": "Mistral-Small-3.2-24B-Instruct-2506",
     "extract": "Mistral-Small-3.2-24B-Instruct-2506",
     "compose": "Mistral-Small-3.2-24B-Instruct-2506",
     "chat": "Mistral-Small-3.2-24B-Instruct-2506",
