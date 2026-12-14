@@ -217,7 +217,7 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
             pass
 
 
-app = FastAPI(title="orkoprox", version="0.3.2", lifespan=lifespan)
+app = FastAPI(title="orkoprox", version="0.3.3", lifespan=lifespan)
 
 
 def _error_response(request_id: str, err: ProxyError) -> JSONResponse:
@@ -942,7 +942,12 @@ async def healthz(
 
 
 @app.get("/metrics")
-async def metrics() -> PlainTextResponse:
+async def metrics(
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> PlainTextResponse:
+    """Prometheus-Metriken. Admin-Plane: ohne ADMIN_API_KEYS aus (403), nie offen."""
+    enforce_admin_auth(settings, x_api_key, authorization)
     if not settings.metrics_enabled:
         raise ProxyError(
             http_status=404,
@@ -958,11 +963,14 @@ async def metrics() -> PlainTextResponse:
 @app.get("/metrics/provider-usage")
 async def metrics_provider_usage(
     date: str | None = Query(default=None),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
 ) -> JSONResponse:
-    """Per-provider daily token usage for quota monitoring.
+    """Per-provider daily token usage for quota monitoring. Admin plane only.
 
     Returns token counts per provider for the given date (default: today).
     """
+    enforce_admin_auth(settings, x_api_key, authorization)
     usage = metrics_store.get_provider_token_usage(date)
     return JSONResponse(
         {

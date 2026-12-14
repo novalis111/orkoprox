@@ -41,6 +41,9 @@ except ImportError:
 
 PROXY_URL = os.environ.get("PROXY_URL", "http://127.0.0.1:8081").rstrip("/")
 PROXY_API_KEY = os.environ.get("PROXY_INTERNAL_API_KEY", "")
+# /metrics liegt seit 0.3.3 auf der Admin-Plane: braucht einen Schluessel aus
+# ADMIN_API_KEYS des Proxys (nicht den Daten-Schluessel oben).
+PROXY_METRICS_API_KEY = os.environ.get("PROXY_METRICS_API_KEY", "")
 REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 
 TELEGRAM_BOT_TOKEN = os.environ.get("ALERT_TELEGRAM_BOT_TOKEN", "")
@@ -202,8 +205,16 @@ def fetch_healthz() -> HealthzFetchResult:
 def fetch_metrics() -> dict[str, float]:
     url = f"{PROXY_URL}/metrics"
     out: dict[str, float] = {"total_requests": 0.0, "total_fallback_hits": 0.0}
+    headers = {"X-API-Key": PROXY_METRICS_API_KEY} if PROXY_METRICS_API_KEY else {}
     try:
-        resp = httpx.get(url, timeout=10)
+        resp = httpx.get(url, headers=headers, timeout=10)
+        if resp.status_code in (401, 403):
+            print(
+                f"[alerter] /metrics HTTP {resp.status_code} — PROXY_METRICS_API_KEY "
+                "fehlt oder ist kein Schluessel aus ADMIN_API_KEYS (Fallback-Rate nicht messbar)",
+                file=sys.stderr,
+            )
+            return out
         if resp.status_code != 200:
             return out
         for line in resp.text.splitlines():

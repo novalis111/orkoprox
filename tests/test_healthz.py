@@ -298,7 +298,7 @@ def test_healthz_setzt_backend_up_metric(client, monkeypatch):
 
     client.get("/v1/healthz", headers={"x-api-key": "test-key"})
 
-    metrics_resp = client.get("/metrics")
+    metrics_resp = client.get("/metrics", headers={"x-api-key": "test-admin-key"})
     body = metrics_resp.text
     assert 'llm_proxy_backend_up{backend="ovh"} 1' in body
 

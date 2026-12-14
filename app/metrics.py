@@ -1,8 +1,20 @@
 from __future__ import annotations
 
+import hashlib
 from collections import defaultdict
 from datetime import UTC, datetime
 from threading import Lock
+
+
+def key_ref(api_key: str | None) -> str:
+    """Stabile, nicht umkehrbare Kennung eines API-Schluessels fuer Metriken.
+
+    sha256 ueber den Schluessel, nur 8 Hex-Zeichen: korrelierbar ueber Zeit,
+    aber kein Klartext-Praefix und nicht auf den Schluessel zurueckfuehrbar.
+    """
+    if not api_key:
+        return "anonymous"
+    return "k_" + hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:8]
 
 
 class MetricsStore:
@@ -19,7 +31,7 @@ class MetricsStore:
                 "request_count": 0,
             }
         )
-        # Per-key request counter: key = api_key (or "anonymous")
+        # Per-key request counter: key = key_ref(api_key) (nie der Schluessel selbst)
         self._per_key_request_count: dict[str, int] = defaultdict(int)
         # Backend-Health: 0=down, 1=up (gesetzt durch /v1/healthz)
         self._backend_up: dict[str, int] = {}
@@ -111,8 +123,8 @@ class MetricsStore:
             bucket["request_count"] += 1
 
     def record_per_key_request(self, api_key: str | None) -> None:
-        """Increment request counter for an API key."""
-        normalized = api_key or "anonymous"
+        """Increment request counter for an API key (gespeichert nur als key_ref)."""
+        normalized = key_ref(api_key)
         with self._lock:
             self._per_key_request_count[normalized] += 1
 
@@ -159,13 +171,12 @@ class MetricsStore:
                     )
             # Per-key request counts
             if self._per_key_request_count:
-                lines.append("# HELP llm_proxy_per_key_requests_total Requests per API key")
+                lines.append("# HELP llm_proxy_per_key_requests_total Requests per API key (key_ref = sha256 prefix, no key material)")
                 lines.append("# TYPE llm_proxy_per_key_requests_total counter")
                 for key, count in sorted(self._per_key_request_count.items()):
-                    # Mask key for safety: show first 8 chars
-                    safe_key = key[:8] + "..." if len(key) > 12 else key
+                    # key ist bereits key_ref (Hash-Kennung), nie ein Klartext-Praefix
                     lines.append(
-                        f'llm_proxy_per_key_requests_total{{api_key="{safe_key}"}} {count}'
+                        f'llm_proxy_per_key_requests_total{{key_ref="{key}"}} {count}'
                     )
             # Backend-Up-Gauge (0=down, 1=up). Geschrieben von /v1/healthz.
             if self._backend_up:

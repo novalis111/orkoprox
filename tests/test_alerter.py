@@ -129,3 +129,28 @@ def test_fetch_healthz_json_parse_error_ist_unexpected(alerter_module, monkeypat
 
     result = alerter_module.fetch_healthz()
     assert result.kind == "unexpected_status"
+
+
+def test_fetch_metrics_sendet_admin_schluessel_und_meldet_401(alerter_module, monkeypatch, capsys):
+    """/metrics liegt seit 0.3.3 auf der Admin-Plane: Schluessel mitsenden, 401 laut melden."""
+    seen: dict[str, object] = {}
+
+    class _Resp:
+        def __init__(self, status: int, text: str = "") -> None:
+            self.status_code = status
+            self.text = text
+
+    def _fake_get(url, headers=None, timeout=None):
+        seen["headers"] = headers
+        if (headers or {}).get("X-API-Key") == "adm":
+            return _Resp(200, 'llm_proxy_requests_total{provider="a"} 7\n')
+        return _Resp(401)
+
+    monkeypatch.setattr(alerter_module.httpx, "get", _fake_get)
+    monkeypatch.setattr(alerter_module, "PROXY_METRICS_API_KEY", "adm")
+    assert alerter_module.fetch_metrics()["total_requests"] == 7.0
+    assert seen["headers"] == {"X-API-Key": "adm"}
+
+    monkeypatch.setattr(alerter_module, "PROXY_METRICS_API_KEY", "")
+    assert alerter_module.fetch_metrics()["total_requests"] == 0.0
+    assert "PROXY_METRICS_API_KEY" in capsys.readouterr().err

@@ -5,6 +5,26 @@ afterthought.
 
 ## Admin / data-plane separation
 
+`/metrics` and `/metrics/provider-usage` are on the admin plane as well (since
+0.3.3). Send an `ADMIN_API_KEYS` key as `X-API-Key` or `Authorization: Bearer`;
+without one the answer is 401, with a data-plane key 403, and with no admin key
+configured the endpoints are off (403). Prometheus scrape config:
+
+```yaml
+scrape_configs:
+  - job_name: orkoprox
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/orkoprox-admin-key   # contains one ADMIN_API_KEYS key
+    static_configs:
+      - targets: ["127.0.0.1:8081"]
+```
+
+The per-key request counter carries `key_ref="k_<sha256[:8]>"`, never a key
+prefix. The bundled alerter (`scripts/alerter.py`) reads the key from
+`PROXY_METRICS_API_KEY`.
+
 The `/v1/admin/*` endpoints (key management, tenant usage, policy reload) and
 the `/admin` dashboard are guarded by a dedicated key set, `ADMIN_API_KEYS`,
 that is **strictly separate** from the data plane:

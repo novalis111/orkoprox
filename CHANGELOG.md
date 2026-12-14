@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-14
+
+### Security
+- **`/metrics` and `/metrics/provider-usage` require authentication.** Both were open
+  without any key. They are now on the admin plane (same mechanism as `/v1/admin/*`):
+  `ADMIN_API_KEYS` key as `X-API-Key` or `Authorization: Bearer`; no key -> 401, data-plane
+  key -> 403, no `ADMIN_API_KEYS` configured -> 403 (off, never open).
+  **Rollout:** every scraper must send an admin key. Prometheus: `authorization:` block (see
+  `docs/security.md`). The bundled alerter reads it from the new env `PROXY_METRICS_API_KEY`
+  (a 401/403 from `/metrics` is logged, the fallback-rate check is then not measurable).
+- **No key material in metrics.** `llm_proxy_per_key_requests_total` used the first 8
+  characters of the API key as label `api_key`. It is now `key_ref="k_<sha256[:8]>"`
+  (stable, not reversible). The store keeps only the `key_ref`, so `/admin/stats`
+  (`per_key_requests`) no longer returns full keys either. Dashboards/alerts on the old
+  label `api_key` must switch to `key_ref`.
+
 ## [0.3.2] - 2026-12-14
 
 ### Changed

@@ -94,7 +94,7 @@ The `model` field accepts both raw provider model names and **tier/task aliases*
 - **Provider quirk repair** — handles `reasoning→content` lifting, empty-content edge cases, and configurable retry/backoff so your code doesn't need to.
 - **Reasoning-model token floor** — thinking models (gpt-oss, o-series, r1, large Qwen MoE) spend tokens *reasoning* before they answer, from the same `max_tokens` budget. Too small a budget and they get cut off mid-thought, returning empty or truncated content. orkoprox raises `max_tokens` to a per-model floor for recognized reasoning models (generous headroom, never capping a larger client value), so a thinking model always has room to finish. Configurable via `REASONING_MIN_TOKENS`.
 - **Reranking without a rerank provider** — `/v1/rerank` runs a strategy chain under a latency budget: instructed provider embeddings with a document-vector cache and background warm-up, a fast embedding fallback, optional LLM listwise grading and an optional self-hosted cross-encoder. Every response says which strategy answered (`strategy`, `latency_ms`, `attempts`, `degraded`) — no silent fallback. See [docs/rerank.md](docs/rerank.md).
-- **Prometheus `/metrics`** — latency histograms, token counts, error rates, quota hits. Drop it into any existing monitoring stack.
+- **Prometheus `/metrics`** — latency histograms, token counts, error rates, quota hits. Drop it into any existing monitoring stack (the scraper sends an admin key, see `docs/security.md`).
 - **Health probes** — `/health`, `/ready`, `/v1/healthz` (deep health check with backend connectivity).
 - **Optional Telegram alerter** — notifies you when a backend goes down or latency spikes. Zero config if you don't want it.
 - **Brandable response headers** — `BRAND_HEADER_PREFIX` lets you run orkoprox behind your own product name. Default: `X-Orkoprox-*`.
@@ -119,7 +119,7 @@ Copy `.env.example` to `.env` and edit. All settings are environment variables.
 | `POLICY_FILE` | _(optional)_ | Path to a TOML policy (aliases + limits + quotas). Hot-reloadable via the admin API |
 | `GUARD_ENABLED` | `true` | Enable content moderation pre/post filter |
 | `GUARD_BYPASS_KEYS` | _(optional)_ | Keys that skip the guard (internal service accounts) |
-| `METRICS_ENABLED` | `true` | Expose `/metrics` Prometheus endpoint |
+| `METRICS_ENABLED` | `true` | Expose `/metrics` Prometheus endpoint. Needs an admin key (`ADMIN_API_KEYS`); with none configured it answers 403 |
 | `BRAND_HEADER_PREFIX` | `X-Orkoprox` | Response header prefix — rename for white-label deployments |
 | `PRODUCTION_ALLOWED_PROVIDERS` | _(optional)_ | Allowlist of providers permitted in production environments |
 | `ADMIN_API_KEYS` | _(optional)_ | Keys for the admin plane (`/v1/admin/*`). Empty = admin endpoints disabled |

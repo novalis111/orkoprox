@@ -291,7 +291,7 @@ def test_metrics_endpoint_exposes_guard_outcomes(client):
             await _post(model=PRIMARY)
 
     asyncio.run(_one())
-    resp = client.get("/metrics", headers={"x-api-key": "test-key"})
+    resp = client.get("/metrics", headers={"x-api-key": "test-admin-key"})
     assert resp.status_code == 200
     assert f'model="{FALLBACK}",outcome="fallback"' in resp.text
 

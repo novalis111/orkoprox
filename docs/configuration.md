@@ -132,7 +132,8 @@ See [Reranking](rerank.md) for the contract, strategies and measurements.
 | `REDIS_URL` | _(optional)_ | Redis for shared metering. Empty = in-process fallback |
 | `POLICY_FILE` | _(optional)_ | TOML policy file (aliases + limits + quotas), hot-reloadable |
 | `AUDIT_LOG_ENABLED` | `false` | Append-only audit log (key prefixes only) |
-| `METRICS_ENABLED` | `true` | Expose `/metrics` (Prometheus) |
+| `METRICS_ENABLED` | `true` | Expose `/metrics` (Prometheus); admin plane, needs a key from `ADMIN_API_KEYS` |
+| `PROXY_METRICS_API_KEY` | _(optional)_ | Alerter only: admin key it sends to `/metrics` (`scripts/alerter.py`) |
 | `ALERT_TELEGRAM_BOT_TOKEN` | _(optional)_ | Telegram alerting |
 
 See `.env.example` in the repository for the complete list.

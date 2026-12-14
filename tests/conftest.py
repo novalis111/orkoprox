@@ -6,6 +6,8 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
+ADMIN_TEST_KEY = "test-admin-key"
+
 
 @pytest.fixture()
 def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
@@ -16,6 +18,8 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     monkeypatch.setenv("FALLBACK_PROVIDERS", "mock")
     monkeypatch.setenv("PROXY_API_KEYS", "test-key")
     monkeypatch.setenv("METRICS_ENABLED", "true")
+    # /metrics liegt auf der Admin-Plane (0.3.3): Test-Admin-Schluessel.
+    monkeypatch.setenv("ADMIN_API_KEYS", ADMIN_TEST_KEY)
     # Kein Netz in Tests: der OVH-Live-Katalog (/v1/models) bleibt "unverified".
     monkeypatch.setenv("OVH_CATALOG_LIVE_ENABLED", "false")
     # Ensure metering service is not Redis-backed in tests (no Redis in CI).
@@ -46,6 +50,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
         "FALLBACK_PROVIDERS",
         "PROXY_API_KEYS",
         "METRICS_ENABLED",
+        "ADMIN_API_KEYS",
         "OVH_CATALOG_LIVE_ENABLED",
         "REDIS_URL",
     ]:
