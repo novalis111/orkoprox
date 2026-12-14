@@ -10,18 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.3.2] - 2026-12-14
 
 ### Changed
-- **Post-guard timeout default 3 s -> 40 s** (`GUARD_POST_TIMEOUT_S`), set at the measured
-  p99 of `Qwen3Guard-Gen-8B` on OVH (2026-12-14, n=40 without limit: p50 3.2 s,
-  p95 24.6 s, p99 39.2 s). With 3 s, 57 % of post-checks on a live instance timed out
-  and were passed through unfiltered (fail-open). Trade-off: a slow guard now delays
-  the response (non-stream) or the stream end by up to 40 s. Derivation at
-  `GUARD_POST_TIMEOUT_DEFAULT_S` in `app/services/content_moderation.py`.
+- **Post-guard fallback chain.** `Qwen3Guard-Gen-8B` now gets 4 s (`GUARD_POST_TIMEOUT_S`,
+  was 3 s); on timeout or error the post-guard re-checks with `Qwen3Guard-Gen-0.6B`
+  (`GUARD_POST_FALLBACK_MODEL`, own limit `GUARD_POST_FALLBACK_TIMEOUT_S` = 2 s). Only if the
+  fallback fails too does fail-open apply (`guard_unavailable`) as before. Empty
+  `GUARD_POST_FALLBACK_MODEL` disables the fallback. Measured 2026-12-14: with 8B and 3 s,
+  57 % of post-checks on a live instance timed out and passed unfiltered; 8B directly at
+  OVH p50 3.2 s, p99 39 s; 0.6B p99 0.3 s. Worst case post-guard: 4 s + 2 s.
+- The verdict carries the model that judged: `model` (plus `fallback_from`) in the guard
+  audit, response headers `X-<prefix>-Guard-Post-Model` / `-Guard-Post-Fallback-From`
+  (non-stream).
+- Guard calls use a generous token budget (`max_tokens` 512, was 50) and stop on the
+  `Refusal` line; parsing only needs `Safety` + `Categories` (checked against real
+  Qwen3Guard answers).
 
 ### Added
 - Guard visibility: `llm_proxy_guard_checks_total{stage,model,outcome}` (ok, timeout,
-  error) and histogram `llm_proxy_guard_latency_ms` on `/metrics`; every guard timeout
-  logs a warning `Guard-<Pre|Post> <model> TIMEOUT nach N ms (Limit X s, …)`.
-  Fail-open is unchanged.
+  error, fallback) and histogram `llm_proxy_guard_latency_ms` on `/metrics`; every guard
+  timeout logs a warning `Guard-<Pre|Post> <model> TIMEOUT nach N ms (Limit X s, …)`,
+  a used fallback logs `Guard-Post Fallback: …`.
 
 ### Security
 - Dockerfile: `apt-get upgrade` in the runtime stage. Trivy (HIGH/CRITICAL, fixed only)

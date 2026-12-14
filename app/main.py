@@ -1583,6 +1583,8 @@ async def chat_completions(
                             model=settings.guard_post_model,
                             timeout_s=settings.guard_post_timeout_s,
                             fail_open=settings.guard_fail_open,
+                            fallback_model=settings.guard_post_fallback_model or None,
+                            fallback_timeout_s=settings.guard_post_fallback_timeout_s,
                         )
                         if stream_post_decision.is_blocked:
                             stream_post_blocked = True
@@ -1758,6 +1760,8 @@ async def chat_completions(
                     model=settings.guard_post_model,
                     timeout_s=settings.guard_post_timeout_s,
                     fail_open=settings.guard_fail_open,
+                    fallback_model=settings.guard_post_fallback_model or None,
+                    fallback_timeout_s=settings.guard_post_fallback_timeout_s,
                 )
                 if post_decision.is_blocked:
                     guard_blocked_post = True
@@ -1853,6 +1857,10 @@ async def chat_completions(
             resp.headers[f"{_HP}-Guard-Pre-Latency-Ms"] = str(int(pre_decision.latency_ms))
         if post_decision:
             resp.headers[f"{_HP}-Guard-Post-Latency-Ms"] = str(int(post_decision.latency_ms))
+            # Modell, dessen Urteil gilt (beim Fallback Gen-0.6B statt Gen-8B).
+            resp.headers[f"{_HP}-Guard-Post-Model"] = post_decision.model
+            if post_decision.fallback_from:
+                resp.headers[f"{_HP}-Guard-Post-Fallback-From"] = post_decision.fallback_from
         # F3: cache the (already-guarded) response for future semantically-close
         # requests. Skip if the output was guard-blocked (don't serve it again).
         if _cacheable and _cache_embedding and not guard_blocked_post:
