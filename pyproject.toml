@@ -56,3 +56,5 @@ select = ["E4", "E7", "E9", "F"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+# Orko-Worktrees liegen unter _worktrees/ im Repo; nie mitsammeln (doppelte Testmodule -> Sammelfehler im Pre-Push)
+norecursedirs = [".*", "_worktrees", "node_modules", "build", "dist", "*.egg-info"]
