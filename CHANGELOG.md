@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-14
+
+### Changed
+- **Post-guard timeout default 3 s -> 40 s** (`GUARD_POST_TIMEOUT_S`), set at the measured
+  p99 of `Qwen3Guard-Gen-8B` on OVH (2026-12-14, n=40 without limit: p50 3.2 s,
+  p95 24.6 s, p99 39.2 s). With 3 s, 57 % of post-checks on a live instance timed out
+  and were passed through unfiltered (fail-open). Trade-off: a slow guard now delays
+  the response (non-stream) or the stream end by up to 40 s. Derivation at
+  `GUARD_POST_TIMEOUT_DEFAULT_S` in `app/services/content_moderation.py`.
+
+### Added
+- Guard visibility: `llm_proxy_guard_checks_total{stage,model,outcome}` (ok, timeout,
+  error) and histogram `llm_proxy_guard_latency_ms` on `/metrics`; every guard timeout
+  logs a warning `Guard-<Pre|Post> <model> TIMEOUT nach N ms (Limit X s, …)`.
+  Fail-open is unchanged.
+
+### Security
+- Dockerfile: `apt-get upgrade` in the runtime stage. Trivy (HIGH/CRITICAL, fixed only)
+  0 instead of 9 (glibc, openssl, zstd were not yet in the upstream python image).
+
 ## [0.3.1] - 2026-12-14
 
 ### Security

@@ -21,6 +21,12 @@ LABEL org.opencontainers.image.title="orkoprox" \
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Debian security updates the upstream python image does not carry yet. Trivy on
+# the 2026-12-14 digest still found 9 fixed HIGH CVEs (glibc, openssl, zstd).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN addgroup --system app && adduser --system --ingroup app app
 
 COPY --from=builder /wheels /wheels
