@@ -1229,36 +1229,55 @@ def _extract_last_user_text(messages: list[Any]) -> str:
     return ""
 
 
-def _should_skip_guard(auth_key: str | None, request: Request) -> bool:
-    """Pre-Guard-Skip in zwei Modi:
+def _guard_bypass_by_key(auth_key: str | None, request: Request) -> bool:
+    """Manueller Bypass: X-Skip-Content-Guard:true UND Auth-Key in guard_bypass_keys."""
+    if request.headers.get("x-skip-content-guard", "").lower() != "true":
+        return False
+    return bool(auth_key and auth_key in settings.guard_bypass_key_set)
 
-    1. Manueller Bypass via X-Skip-Content-Guard:true Header — nur wenn der
+
+def _should_skip_guard(auth_key: str | None, request: Request) -> bool:
+    """Ob der PRE-Guard (Eingabe-Filter) entfaellt. Drei Gruende:
+
+    1. guard_enabled ist global aus.
+
+    2. Manueller Bypass via X-Skip-Content-Guard:true Header — nur wenn der
        Auth-Key in guard_bypass_keys-Whitelist ist (Tenant-Level-Trust).
 
-    2. Use-Case-basierter Bypass via X-Use-Case-Header — nur wenn der
+    3. Use-Case-basierter Bypass via X-Use-Case-Header — nur wenn der
        Use-Case in guard_pre_skip_use_cases-Whitelist ist (server-side
-       definiert, kein Auth-Key-Check noetig). Reserviert fuer interne
-       Klassifikatoren (mode_classify, intent_classify, plan_repair) wo
-       legale Geschaefts-Aktionen vom Pre-Guard missinterpretiert wuerden.
-       Reserved for internal classifiers (mode_classify, intent_classify, plan_repair).
+       definiert, kein Auth-Key-Check noetig). Fuer Klassifikatoren und
+       Avi-Pfade, deren legale Geschaefts-Eingaben der Pre-Guard
+       missinterpretieren wuerde.
 
-    Beide Modi skippen NUR den Pre-Guard. Post-Guard laeuft normal — der
-    LLM-Output bleibt also stets gefiltert.
+    Der Post-Guard entscheidet getrennt (`_should_skip_post_guard`): der
+    Use-Case-Bypass (3) skippt NUR den Pre-Guard, der LLM-Output bleibt
+    gefiltert (G-GUARD-LAYER).
     """
     if not settings.guard_enabled:
         return True
 
-    # Modus 1: manueller Header-Bypass mit Auth-Key-Whitelist
-    if request.headers.get("x-skip-content-guard", "").lower() == "true":
-        if auth_key and auth_key in settings.guard_bypass_key_set:
-            return True
+    if _guard_bypass_by_key(auth_key, request):
+        return True
 
-    # Modus 2: Use-Case-basierter Bypass (F4)
     use_case = request.headers.get("x-use-case", "").strip().lower()
     if use_case and use_case in settings.guard_pre_skip_use_case_set:
         return True
 
     return False
+
+
+def _should_skip_post_guard(auth_key: str | None, request: Request) -> bool:
+    """Ob der POST-Guard (Ausgabe-Filter, nicht-stream UND stream) entfaellt.
+
+    Nur bei globalem guard_enabled=False oder beim manuellen Key-Bypass
+    (X-Skip-Content-Guard + Key in guard_bypass_keys). Der Use-Case-Bypass
+    (X-Use-Case in guard_pre_skip_use_cases) zaehlt hier bewusst NICHT —
+    er gilt nur fuer den Pre-Guard (G-GUARD-LAYER).
+    """
+    if not settings.guard_enabled:
+        return True
+    return _guard_bypass_by_key(auth_key, request)
 
 
 @app.post("/v1/chat/completions")
@@ -1384,11 +1403,16 @@ async def chat_completions(
                     payload["messages"][i]["content"] = _hook_text
                     break
 
-    skip_guard = _should_skip_guard(auth_key, request)
-    user_input_text = _extract_last_user_text(body.messages) if not skip_guard else ""
+    # Pre- und Post-Guard getrennt: der Use-Case-Bypass skippt nur den
+    # Pre-Guard, der Post-Guard filtert den Output weiter (G-GUARD-LAYER).
+    skip_pre_guard = _should_skip_guard(auth_key, request)
+    skip_post_guard = _should_skip_post_guard(auth_key, request)
+    user_input_text = (
+        _extract_last_user_text(body.messages) if not (skip_pre_guard and skip_post_guard) else ""
+    )
     pre_decision: GuardDecision | None = None
     pre_task: asyncio.Task[GuardDecision] | None = None
-    if not skip_guard and user_input_text:
+    if not skip_pre_guard and user_input_text:
         pre_task = asyncio.create_task(
             check_safety_pre(
                 user_input_text,
@@ -1479,7 +1503,7 @@ async def chat_completions(
             # client (output already delivered, cannot be recalled —
             # marker signals "potentially unsafe").
             stream_post_guard_enabled = (
-                settings.guard_post_stream_enabled and not skip_guard and bool(user_input_text)
+                settings.guard_post_stream_enabled and not skip_post_guard and bool(user_input_text)
             )
 
             async def stream_iter() -> AsyncIterator[bytes]:
@@ -1717,7 +1741,7 @@ async def chat_completions(
         # Streaming path (above) has no post-filter — tracked as future work.
         post_decision: GuardDecision | None = None
         guard_blocked_post = False
-        if not skip_guard and user_input_text:
+        if not skip_post_guard and user_input_text:
             llm_output = ""
             try:
                 llm_output = data["choices"][0]["message"].get("content") or ""

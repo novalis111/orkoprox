@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Post-guard no longer skipped by the use-case bypass** (G-GUARD-LAYER). An
+  `X-Use-Case` from `guard_pre_skip_use_cases` (since 0.3.0 incl. `avi_chat`,
+  `avi_intent_classify`) skipped the output filter too, non-stream and stream.
+  Pre- and post-guard now decide separately: the use-case bypass skips only the
+  pre-guard; `guard_enabled=false` and the key bypass (`X-Skip-Content-Guard` +
+  key in `guard_bypass_keys`) still skip both.
+
 ## [0.3.0] - 2026-12-14
 
 ### Changed
