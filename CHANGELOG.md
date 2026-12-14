@@ -7,7 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-14
+
+### Security
+- Base image `python:3.12-slim` re-pinned to a current digest. The pin from
+  2026-06-11 carried 59 fixed HIGH/CRITICAL Debian CVEs (openssl, zlib, perl,
+  util-linux, sqlite, ...); the CI Trivy image scan was red because of it.
+
 ### Fixed
+- Release workflow: SBOM step no longer uploads to the release itself
+  (`upload-release-assets: false`); its API re-download failed with 404 in v0.3.0.
+  The following step still attaches `orkoprox-sbom.spdx.json`.
 - **Post-guard no longer skipped by the use-case bypass** (G-GUARD-LAYER). An
   `X-Use-Case` from `guard_pre_skip_use_cases` (since 0.3.0 incl. `avi_chat`,
   `avi_intent_classify`) skipped the output filter too, non-stream and stream.

@@ -82,6 +82,10 @@ jobs:
           image: ${{ env.GHCR_IMAGE }}@${{ steps.build.outputs.digest }}
           format: spdx-json
           output-file: orkoprox-sbom.spdx.json
+          # The next step attaches the SBOM to the release. The action's own
+          # release upload re-downloads the workflow artifact via API and
+          # failed with 404 (v0.3.0, 2026-12-14) — keep it off.
+          upload-release-assets: false
 
       - name: Attach SBOM to the GitHub release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
