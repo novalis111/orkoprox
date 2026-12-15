@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-15
+
+### Fixed
+- **Mistral image backend works without agents.** `mistral_lp` created an agent via
+  `POST /agents`, which the production organization may not do (HTTP 403, code 3000:
+  "Creating agents is not available for this organization"). The 403 was not a fallback
+  status, so the chain aborted and `eu_image` was never tried. Now: `POST /v1/conversations`
+  directly with `model` + `tools:[{"type":"image_generation"}]` (no agent, no cache). The
+  image is read from `tool_file` chunks, else from the `tool.execution` output
+  (`info.result` JSON `{"url": ...}`), else from a Markdown image URL in the content
+  string (the signed blob URL is fetched without the Mistral key).
+- **403 is a fallback status** (access/feature blocked for this key): the chain continues
+  with the next backend; if none is left the client gets 503 `image_generation_unavailable`
+  with every reason, never a silent "no image".
+- The Mistral response `usage` (tokens, `connectors.image_generation`) now lands in the
+  images response (`usage`); it was always `{}`.
+
 ## [0.3.3] - 2026-12-14
 
 ### Security

@@ -7,14 +7,16 @@ ausfaellt, hat der Alias ``image`` eine geordnete Backend-Kette
 (``IMAGE_BACKEND_CHAIN``, Default ``ovh,mistral_lp,eu_image``):
 
 * ``ovh``        — OVH AI Endpoints, SDXL (kostenlos, bis zum EOL der Primaer-Weg).
-* ``mistral_lp`` — Mistral La Plateforme (Paris, EU): das Agents-/Conversations-API mit
-                   dem eingebauten ``image_generation``-Tool (FLUX). Nutzt den schon
-                   vorhandenen ``MISTRAL_LP_API_KEY``; ohne Key uebersprungen.
+* ``mistral_lp`` — Mistral La Plateforme (Paris, EU): ``POST /v1/conversations`` mit dem
+                   eingebauten ``image_generation``-Tool (FLUX), direkt ohne Agent (das
+                   Anlegen von Agents ist fuer Organisationen gesperrt, 403 Code 3000).
+                   Nutzt den schon vorhandenen ``MISTRAL_LP_API_KEY``; ohne Key uebersprungen.
 * ``eu_image``   — beliebiger EU-gehosteter OpenAI-kompatibler ``/images/generations``-
                    Endpoint (z. B. IONOS AI Model Hub); ohne ``IMAGE_EU_BASE_URL`` uebersprungen.
 
-Fallback greift nur bei Ausfall des Vorgaengers (404 = Modell entfernt, 429, 5xx,
-Timeout, Verbindungsfehler) — nie bei Client-Fehlern (400/401/422): die waeren beim
+Fallback greift nur bei Ausfall des Vorgaengers (404 = Modell entfernt, 403 = Zugang/
+Funktion fuer diesen Schluessel gesperrt, 429, 5xx, Timeout, Verbindungsfehler) — nie bei
+Client-Fehlern (400/401/422): die waeren beim
 naechsten Backend dieselben, und ein Fallback wuerde dort nur Geld kosten. Ein explizit
 benanntes Modell (``model`` != Alias ``image``) ist gepinnt: nur OVH, kein Fallback.
 
@@ -25,8 +27,10 @@ Alle Backends sind EU-gehostet (G-NO-US-PROVIDER); bei gesetztem
 from __future__ import annotations
 
 import base64
+import json
 import logging
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -38,7 +42,7 @@ IMAGE_ALIAS: Final[str] = "image"
 MISTRAL_IMAGE_MODEL: Final[str] = "mistral-image-generation"
 
 # Upstream-Status, bei dem das naechste Backend uebernehmen darf.
-_FALLBACK_STATUS: Final[frozenset[int]] = frozenset({404, 429})
+_FALLBACK_STATUS: Final[frozenset[int]] = frozenset({403, 404, 429})
 
 
 @dataclass(frozen=True)
@@ -171,7 +175,9 @@ class EuOpenAIImageBackend:
         self.name = (settings.image_eu_provider_name or "eu_image").strip().lower()
 
     def configured(self) -> bool:
-        return bool(self._s.image_eu_base_url and self._s.image_eu_api_key and self._s.image_eu_model)
+        return bool(
+            self._s.image_eu_base_url and self._s.image_eu_api_key and self._s.image_eu_model
+        )
 
     async def generate(self, req: ImageRequest) -> ImageResult:
         payload: dict[str, Any] = {
@@ -184,7 +190,10 @@ class EuOpenAIImageBackend:
         data = await _post_json(
             self.name,
             f"{self._s.image_eu_base_url.rstrip('/')}/images/generations",
-            {"Authorization": f"Bearer {self._s.image_eu_api_key}", "Content-Type": "application/json"},
+            {
+                "Authorization": f"Bearer {self._s.image_eu_api_key}",
+                "Content-Type": "application/json",
+            },
             payload,
             httpx.Timeout(self._s.image_fallback_timeout_seconds, connect=10.0),
             self.name,
@@ -204,14 +213,12 @@ class EuOpenAIImageBackend:
         )
 
 
-# Agent-ID je (Base-URL, Modell, Key-Ende) — Agents sind unveraenderlich und kosten
-# nichts; einmal anlegen statt je Bild.
-_MISTRAL_AGENT_CACHE: dict[tuple[str, str, str], str] = {}
-
-_MISTRAL_AGENT_INSTRUCTIONS: Final[str] = (
-    "Erzeuge fuer jede Anfrage genau ein Bild mit dem Bildgenerierungs-Tool, exakt nach der "
-    "Beschreibung des Nutzers. Antworte nicht nur mit Text, stelle keine Rueckfragen."
+_MISTRAL_INSTRUCTIONS: Final[str] = (
+    "Erzeuge genau ein Bild mit dem Bildgenerierungs-Tool, exakt nach der Beschreibung des "
+    "Nutzers. Antworte nicht nur mit Text, stelle keine Rueckfragen."
 )
+
+_MARKDOWN_IMAGE_URL: Final[re.Pattern[str]] = re.compile(r"!\[[^\]]*\]\((https://[^)\s]+)\)")
 
 
 def _aspect_hint(size: str | None) -> str:
@@ -237,13 +244,69 @@ def _tool_file_ids(conversation: dict[str, Any]) -> list[str]:
         if not isinstance(content, list):
             continue
         for chunk in content:
-            if isinstance(chunk, dict) and chunk.get("type") == "tool_file" and chunk.get("file_id"):
+            if (
+                isinstance(chunk, dict)
+                and chunk.get("type") == "tool_file"
+                and chunk.get("file_id")
+            ):
                 ids.append(str(chunk["file_id"]))
     return ids
 
 
+def _tool_execution_urls(conversation: dict[str, Any]) -> list[str]:
+    """Bild-URLs aus ``tool.execution``-Ausgaben (``info.result`` = JSON ``{"url": ...}``)."""
+    urls: list[str] = []
+    for output in conversation.get("outputs") or []:
+        if not isinstance(output, dict) or output.get("type") != "tool.execution":
+            continue
+        info = output.get("info")
+        result = info.get("result") if isinstance(info, dict) else None
+        if isinstance(result, str):
+            try:
+                result = json.loads(result)
+            except ValueError:
+                continue
+        url = result.get("url") if isinstance(result, dict) else None
+        if isinstance(url, str) and url.startswith("https://"):
+            urls.append(url)
+    return urls
+
+
+def _markdown_urls(conversation: dict[str, Any]) -> list[str]:
+    """Markdown-Bild-URLs im ``message.output``-Content (String oder Text-Chunks)."""
+    urls: list[str] = []
+    for output in conversation.get("outputs") or []:
+        if not isinstance(output, dict) or output.get("type") != "message.output":
+            continue
+        content = output.get("content")
+        texts: list[str] = []
+        if isinstance(content, str):
+            texts.append(content)
+        elif isinstance(content, list):
+            texts.extend(
+                str(c["text"])
+                for c in content
+                if isinstance(c, dict) and isinstance(c.get("text"), str)
+            )
+        for text in texts:
+            urls.extend(_MARKDOWN_IMAGE_URL.findall(text))
+    return urls
+
+
+def _image_refs(conversation: dict[str, Any]) -> list[tuple[str, str]]:
+    """Bildquellen in Vorrangfolge: ``tool_file``-Chunks, sonst tool.execution-URL, sonst Markdown-URL.
+
+    Ergebnis: Liste ``("file", file_id)`` bzw. ``("url", url)``; leer = kein Bild geliefert.
+    """
+    file_ids = _tool_file_ids(conversation)
+    if file_ids:
+        return [("file", i) for i in file_ids]
+    urls = _tool_execution_urls(conversation) or _markdown_urls(conversation)
+    return [("url", u) for u in dict.fromkeys(urls)]
+
+
 class MistralImageBackend:
-    """Mistral La Plateforme (EU): Agents-API mit dem ``image_generation``-Tool."""
+    """Mistral La Plateforme (EU): ``/v1/conversations`` mit dem ``image_generation``-Tool, ohne Agent."""
 
     name = "mistral_lp"
 
@@ -253,66 +316,37 @@ class MistralImageBackend:
     def configured(self) -> bool:
         return bool(self._s.mistral_lp_api_key)
 
-    def _cache_key(self) -> tuple[str, str, str]:
-        return (
-            self._s.mistral_lp_base_url,
-            self._s.image_mistral_agent_model,
-            self._s.mistral_lp_api_key[-6:],
-        )
-
-    async def _ensure_agent(self, client: httpx.AsyncClient, headers: dict[str, str], base: str) -> str:
-        key = self._cache_key()
-        cached = _MISTRAL_AGENT_CACHE.get(key)
-        if cached:
-            return cached
-        response = await client.post(
-            f"{base}/agents",
-            headers=headers,
-            json={
-                "model": self._s.image_mistral_agent_model,
-                "name": "orkoprox-image",
-                "description": "orkoprox /v1/images/generations (Bildgenerierung)",
-                "instructions": _MISTRAL_AGENT_INSTRUCTIONS,
-                "tools": [{"type": "image_generation"}],
-            },
-        )
-        if response.status_code >= 400:
-            raise ImageBackendError(
-                self.name,
-                http_status=_client_error_status(response.status_code),
-                upstream_status=response.status_code,
-                detail=f"Mistral agents error {response.status_code}: {response.text[:300]}",
-            )
-        agent_id = str(response.json().get("id") or "")
-        if not agent_id:
-            raise ImageBackendError(self.name, http_status=502, detail="Mistral agents: Antwort ohne id")
-        _MISTRAL_AGENT_CACHE[key] = agent_id
-        return agent_id
-
     async def generate(self, req: ImageRequest) -> ImageResult:
         base = self._s.mistral_lp_base_url.rstrip("/")
-        headers = {"Authorization": f"Bearer {self._s.mistral_lp_api_key}", "Content-Type": "application/json"}
+        headers = {
+            "Authorization": f"Bearer {self._s.mistral_lp_api_key}",
+            "Content-Type": "application/json",
+        }
         timeout = httpx.Timeout(self._s.image_fallback_timeout_seconds, connect=10.0)
         prompt = req.prompt + _aspect_hint(req.size)
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 conversation = await self._converse(client, headers, base, prompt)
-                file_ids = _tool_file_ids(conversation)
-                if not file_ids:
+                refs = _image_refs(conversation)
+                if not refs:
                     raise ImageBackendError(
                         self.name,
                         http_status=502,
                         detail="Mistral lieferte kein Bild (image_generation-Tool nicht aufgerufen)",
                     )
                 images: list[dict[str, Any]] = []
-                for file_id in file_ids:
-                    resp = await client.get(f"{base}/files/{file_id}/content", headers=headers)
+                for kind, ref in refs:
+                    if kind == "file":
+                        resp = await client.get(f"{base}/files/{ref}/content", headers=headers)
+                    else:
+                        # Signierte Blob-URL (1 h gueltig): NIE den Mistral-Schluessel mitsenden.
+                        resp = await client.get(ref)
                     if resp.status_code >= 400:
                         raise ImageBackendError(
                             self.name,
                             http_status=_client_error_status(resp.status_code),
                             upstream_status=resp.status_code,
-                            detail=f"Mistral files error {resp.status_code}: {resp.text[:300]}",
+                            detail=f"Mistral {kind} download error {resp.status_code}: {resp.text[:300]}",
                         )
                     images.append({"b64_json": base64.b64encode(resp.content).decode("ascii")})
         except httpx.TimeoutException as exc:
@@ -321,33 +355,42 @@ class MistralImageBackend:
             ) from exc
         except httpx.RequestError as exc:
             raise ImageBackendError(
-                self.name, http_status=502, detail=f"Mistral images.generations request error: {exc}"
+                self.name,
+                http_status=502,
+                detail=f"Mistral images.generations request error: {exc}",
             ) from exc
-        return ImageResult(provider=self.name, model=MISTRAL_IMAGE_MODEL, data=images)
+        usage = conversation.get("usage")
+        return ImageResult(
+            provider=self.name,
+            model=MISTRAL_IMAGE_MODEL,
+            data=images,
+            usage=usage if isinstance(usage, dict) else {},
+        )
 
     async def _converse(
         self, client: httpx.AsyncClient, headers: dict[str, str], base: str, prompt: str
     ) -> dict[str, Any]:
-        for attempt in (1, 2):
-            agent_id = await self._ensure_agent(client, headers, base)
-            # store=False: keine serverseitige Aufbewahrung des Prompts (Datensparsamkeit).
-            response = await client.post(
-                f"{base}/conversations",
-                headers=headers,
-                json={"agent_id": agent_id, "inputs": prompt, "store": False},
+        # Direkt ohne Agent: /agents ist fuer Organisationen gesperrt (403, Code 3000).
+        # store=False: keine serverseitige Aufbewahrung des Prompts (Datensparsamkeit).
+        response = await client.post(
+            f"{base}/conversations",
+            headers=headers,
+            json={
+                "model": self._s.image_mistral_agent_model,
+                "inputs": prompt,
+                "tools": [{"type": "image_generation"}],
+                "instructions": _MISTRAL_INSTRUCTIONS,
+                "store": False,
+            },
+        )
+        if response.status_code >= 400:
+            raise ImageBackendError(
+                self.name,
+                http_status=_client_error_status(response.status_code),
+                upstream_status=response.status_code,
+                detail=f"Mistral conversations error {response.status_code}: {response.text[:300]}",
             )
-            if response.status_code == 404 and attempt == 1:
-                _MISTRAL_AGENT_CACHE.pop(self._cache_key(), None)  # Agent weg -> neu anlegen
-                continue
-            if response.status_code >= 400:
-                raise ImageBackendError(
-                    self.name,
-                    http_status=_client_error_status(response.status_code),
-                    upstream_status=response.status_code,
-                    detail=f"Mistral conversations error {response.status_code}: {response.text[:300]}",
-                )
-            return response.json()
-        raise AssertionError("unreachable")  # pragma: no cover
+        return response.json()
 
 
 def build_image_chain(settings: Any, *, pinned_model: str | None) -> list[Any]:
@@ -370,11 +413,14 @@ def build_image_chain(settings: Any, *, pinned_model: str | None) -> list[Any]:
     for name in settings.image_backend_chain_list:
         backend = available.get(name)
         if backend is None:
-            logger.warning("images: unbekanntes Backend '%s' in IMAGE_BACKEND_CHAIN ignoriert", name)
+            logger.warning(
+                "images: unbekanntes Backend '%s' in IMAGE_BACKEND_CHAIN ignoriert", name
+            )
             continue
         if allowed and backend.name not in allowed:
             logger.warning(
-                "images: Backend '%s' nicht in PRODUCTION_ALLOWED_PROVIDERS, uebersprungen", backend.name
+                "images: Backend '%s' nicht in PRODUCTION_ALLOWED_PROVIDERS, uebersprungen",
+                backend.name,
             )
             continue
         if backend.configured() and backend not in chain:
