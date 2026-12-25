@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-25
+
+### Changed
+- The Docker image installs the dependency versions pinned in `uv.lock` (hash-checked)
+  instead of resolving the newest ones at build time.
+
 ### Added
 - **Oversized input images are downscaled by the proxy** (chat completions and
   `/v1/vision`). OVH rejects images above 40 megapixels for qwen3-vl. Limit per model in

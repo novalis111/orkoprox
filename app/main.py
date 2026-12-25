@@ -218,7 +218,7 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
             pass
 
 
-app = FastAPI(title="orkoprox", version="0.3.4", lifespan=lifespan)
+app = FastAPI(title="orkoprox", version="0.3.5", lifespan=lifespan)
 
 
 def _error_response(request_id: str, err: ProxyError) -> JSONResponse:

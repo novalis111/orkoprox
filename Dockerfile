@@ -6,10 +6,15 @@ WORKDIR /build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1
 
-COPY pyproject.toml README.md ./
+# Dependencies come from uv.lock, never re-resolved at build time: a rebuild must not
+# silently pull newer FastAPI/httpx/pydantic. --locked fails if uv.lock is stale.
+COPY pyproject.toml uv.lock README.md ./
+RUN pip install --upgrade pip && pip install uv==0.11.21 \
+    && uv export --locked --no-dev --no-emit-project -o /build/requirements.lock \
+    && pip wheel --require-hashes --wheel-dir /wheels -r /build/requirements.lock
 COPY app ./app
 COPY scripts ./scripts
-RUN pip install --upgrade pip && pip wheel --wheel-dir /wheels .
+RUN pip wheel --no-deps --wheel-dir /wheels .
 
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 WORKDIR /app
@@ -30,7 +35,7 @@ RUN apt-get update \
 RUN addgroup --system app && adduser --system --ingroup app app
 
 COPY --from=builder /wheels /wheels
-RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels
+RUN pip install --no-cache-dir --no-deps /wheels/* && pip check && rm -rf /wheels
 
 COPY app ./app
 # Operational scripts (e.g. the alerter) are included so sidecar containers

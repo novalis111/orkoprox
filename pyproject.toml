@@ -1,7 +1,7 @@
 # AUDITED-2026-09-22 (orkoprox-cost-usd-dritter-zustand): Tiefen-Audit, Datei vollstaendig gelesen.
 [project]
 name = "orkoprox"
-version = "0.3.4"
+version = "0.3.5"
 description = "OpenAI-compatible, self-hosted LLM gateway — secure by default, one container."
 readme = "README.md"
 license = { text = "MIT" }
