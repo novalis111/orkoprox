@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Oversized input images are downscaled by the proxy** (chat completions and
+  `/v1/vision`). OVH rejects images above 40 megapixels for qwen3-vl. Limit per model in
+  `IMAGE_MAX_PIXELS`, EXIF rotation preserved, images within the limit pass through
+  unchanged. Above `IMAGE_HARD_MAX_PIXELS` (120 MP): 413 without decoding; unreadable
+  data: 400 `invalid_image`. http(s) image URLs are not fetched. New dependency: Pillow.
+
 ### Changed
 - **Alias `ocr` now resolves to `qwen3-vl-30b-a3b`** (was Mistral-Small-3.2). Mistral
   returned all-null fields or `[unleserlich]` for readable images in 5 of 25 calls,

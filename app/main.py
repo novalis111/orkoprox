@@ -84,6 +84,7 @@ from app.audit_log import AuditLog, mask_key
 from app.rate_limit import RateLimiter
 from app.policy import PolicyLoader, apply_policy_to_settings
 from app.semantic_cache import SemanticCache
+from app.image_limits import fit_payload_images
 from app.hooks import GuardHook, load_hooks, run_post_hooks, run_pre_hooks
 from app.compat import (
     anthropic_to_openai,
@@ -2530,6 +2531,16 @@ async def vision_analyze(
         # 1024 schnitt dichte Belege mitten im JSON ab (finish_reason=length).
         "max_tokens": 4096,
     }
+
+    try:
+        payload = await fit_payload_images(
+            payload,
+            model=resolved_model,
+            limits=settings.image_max_pixels,
+            hard_max_pixels=settings.image_hard_max_pixels,
+        )
+    except ProviderError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
     ovh_url = f"{settings.ovh_base_url.rstrip('/')}/chat/completions"
     timeout = httpx.Timeout(120.0, connect=10.0)

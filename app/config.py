@@ -6,6 +6,7 @@ from functools import lru_cache
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.image_limits import parse_model_pixel_limits
 from app.providers.base import ProviderCapabilities
 from app.providers.capability_matrix import parse_capability_overrides
 from app.services.content_moderation import (
@@ -229,6 +230,11 @@ class Settings(BaseSettings):
     # von Qwen2.5-VL-72B, EOL 2027-02-10; Golden-Eval docs/ovh_eval/kandidat_vision.json).
     ovh_vision_model: str = "qwen3-vl-30b-a3b"
     ovh_vision_premium_model: str = "qwen3-vl-30b-a3b"
+    # Eingangsbilder: je Modell die Pixelgrenze des Upstreams ("modell=pixel,...");
+    # groessere Bilder verkleinert der Proxy (app/image_limits.py). Modelle ohne
+    # Eintrag bleiben unberuehrt. image_hard_max_pixels: darueber 413, nie dekodieren.
+    image_max_pixels: str = "qwen3-vl-30b-a3b=40000000,Qwen2.5-VL-72B-Instruct=40000000"
+    image_hard_max_pixels: int = 120_000_000
     # Image-Generation: SDXL kostenlos auf OVH (W3-Pre.3, 2026-05-04).
     # Quirk: `n` Parameter NICHT supported — fuer mehrere Bilder Parallel-Calls.
     ovh_image_model: str = "stable-diffusion-xl-base-v10"
@@ -753,6 +759,12 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() in {"prod", "production"}
+
+    @model_validator(mode="after")
+    def validate_image_limits(self) -> "Settings":
+        """Ein Tippfehler in IMAGE_MAX_PIXELS faellt beim Start auf, nicht je Anfrage."""
+        parse_model_pixel_limits(self.image_max_pixels)
+        return self
 
     @model_validator(mode="after")
     def validate_production_api_keys(self) -> "Settings":

@@ -10,6 +10,7 @@ from typing import Any, AsyncIterator, Final
 from uuid import uuid4
 
 from app.config import Settings
+from app.image_limits import fit_payload_images
 from app.logging_utils import (
     _provider_response_excerpt,
     _provider_status_of,
@@ -1383,6 +1384,12 @@ class ProviderRegistry:
             candidate_payload, policy_debug = self._apply_model_policy(
                 candidate_model, candidate_payload, ctx=ctx
             )
+            candidate_payload = await fit_payload_images(
+                candidate_payload,
+                model=candidate_model,
+                limits=self.settings.image_max_pixels,
+                hard_max_pixels=self.settings.image_hard_max_pixels,
+            )
             if self._is_cooling_down(candidate, scope=route.route_key):
                 log_event(
                     logger,
@@ -1914,6 +1921,12 @@ class ProviderRegistry:
             candidate_payload["model"] = candidate_model
             candidate_payload, policy_debug = self._apply_model_policy(
                 candidate_model, candidate_payload, ctx=ctx
+            )
+            candidate_payload = await fit_payload_images(
+                candidate_payload,
+                model=candidate_model,
+                limits=self.settings.image_max_pixels,
+                hard_max_pixels=self.settings.image_hard_max_pixels,
             )
             if self._is_cooling_down(candidate, scope=route.route_key):
                 log_event(
