@@ -95,12 +95,16 @@ def test_openai_compat_only_real_openai_models():
 
 
 def test_resolve_vision_alias_to_ovh_default():
-    """`vision` (raw) → ovh/Mistral-Small-3.2-24B (Default)."""
+    """`vision` (raw) und /v1/vision lesen mit qwen3-vl; Preis und Quota folgen."""
     s = _settings()
     registry = ProviderRegistry(settings=s)
     decision = registry._resolve_route_decision("vision")
     assert decision.preferred_provider == "ovh"
-    assert "Mistral-Small-3.2-24B" in decision.preferred_model
+    assert decision.preferred_model == "qwen3-vl-30b-a3b"
+    assert s.ovh_vision_model == decision.preferred_model
+    assert model_supports_vision("ovh", decision.preferred_model)
+    assert resolve_pricing_model("vision") == decision.preferred_model
+    assert token_weight("vision") == token_weight("vision_x")
 
 
 def test_resolve_ocr_alias_to_stable_vision_model():

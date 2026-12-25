@@ -2527,7 +2527,8 @@ async def vision_analyze(
             }
         ],
         "stream": False,
-        "max_tokens": 1024,
+        # 1024 schnitt dichte Belege mitten im JSON ab (finish_reason=length).
+        "max_tokens": 4096,
     }
 
     ovh_url = f"{settings.ovh_base_url.rstrip('/')}/chat/completions"

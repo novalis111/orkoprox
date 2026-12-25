@@ -222,12 +222,12 @@ class Settings(BaseSettings):
                 "default_model": str(cfg.get("default_model", "")),
             }
         return out
-    # Vision-Spezialmodell: Mistral-Small-3.2 ist nativ multimodal (Default).
+    # Vision-Modelle fuer /v1/vision (Default und Premium derzeit identisch).
     # Alias-Map: "vision" → ovh_vision_model, "vision_x" → ovh_vision_premium_model.
     # Mistral-Small-3.2: $0.10/$0.31, 131k ctx, Multimodal.
     # qwen3-vl-30b-a3b: $0.15/$0.58, 32k ctx (OVH-EOL-Migration 2026-11-27: Nachfolger
     # von Qwen2.5-VL-72B, EOL 2027-02-10; Golden-Eval docs/ovh_eval/kandidat_vision.json).
-    ovh_vision_model: str = "Mistral-Small-3.2-24B-Instruct-2506"
+    ovh_vision_model: str = "qwen3-vl-30b-a3b"
     ovh_vision_premium_model: str = "qwen3-vl-30b-a3b"
     # Image-Generation: SDXL kostenlos auf OVH (W3-Pre.3, 2026-05-04).
     # Quirk: `n` Parameter NICHT supported — fuer mehrere Bilder Parallel-Calls.
@@ -351,13 +351,16 @@ class Settings(BaseSettings):
     # Antworten sind nicht leer, der empty_content-Schutz greift dort nicht.
     # Kosten ca. 1,6x je Aufruf, Quota-Gewicht 1.87x, Kontext 32k statt 131k.
     # Zurueck ohne Code: MODEL_ALIAS_OCR=ovh/Mistral-Small-3.2-24B-Instruct-2506.
-    # Vision: Mistral-Small-3.2-24B (multimodal, 131k ctx, $0.10/$0.31).
+    # Vision: seit 2026-12-25 wie ocr auf qwen3-vl. Mistral-Small-3.2 sah in 5
+    # von 15 Aufrufen nur "Pixel/Rauschen" statt des lesbaren Bilds.
+    # /v1/vision liest NICHT diesen Alias, sondern ovh_vision_model (oben):
+    # beide gemeinsam umstellen.
     # Premium-Vision (vision_x): qwen3-vl-30b-a3b (32k ctx, $0.15/$0.58) seit
     # 2026-11-27, vorher Qwen2.5-VL-72B ($1.01 sym., EOL 2027-02-10). Notfall-
     # kandidat (beste Qualitaet im Golden-Eval, aber Quota-Gewicht 10.29x):
     # ovh/Qwen3.8-27B. Explizit anfordern, kein Default.
     model_alias_ocr: str = "ovh/qwen3-vl-30b-a3b"
-    model_alias_vision: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
+    model_alias_vision: str = "ovh/qwen3-vl-30b-a3b"
     model_alias_vision_x: str = "ovh/qwen3-vl-30b-a3b"
     # Image-Generation (W3-Pre.3, 2026-05-04): SDXL kostenlos auf OVH.
     # `n`-Parameter wird abgelehnt → Konsumenten parallel callen wenn mehrere

@@ -338,7 +338,7 @@ OVH_PRICING_MODEL_ALIASES: Final[dict[str, str]] = {
     "reason": "gpt-oss-120b",
     "report": "DeepSeek-V4.1-Flash-1017",
     "ocr": "qwen3-vl-30b-a3b",
-    "vision": "Mistral-Small-3.2-24B-Instruct-2506",
+    "vision": "qwen3-vl-30b-a3b",
     "vision_x": "qwen3-vl-30b-a3b",
     "image": "stable-diffusion-xl-base-v10",
     "voice": "whisper-large-v3-turbo",
