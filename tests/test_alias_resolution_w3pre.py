@@ -12,6 +12,8 @@ ueberlagern. Wir testen die kanonischen `config.py`-Defaults.
 from __future__ import annotations
 
 from app.config import Settings
+from app.providers.capability_matrix import model_supports_vision
+from app.providers.ovh_pricing import resolve_pricing_model, token_weight
 from app.providers.router import (
     OPENAI_COMPAT_MODEL_ALIASES,
     ProviderRegistry,
@@ -99,6 +101,17 @@ def test_resolve_vision_alias_to_ovh_default():
     decision = registry._resolve_route_decision("vision")
     assert decision.preferred_provider == "ovh"
     assert "Mistral-Small-3.2-24B" in decision.preferred_model
+
+
+def test_resolve_ocr_alias_to_stable_vision_model():
+    """`ocr` liest mit qwen3-vl; Abrechnung und Quota folgen demselben Modell."""
+    s = _settings()
+    decision = ProviderRegistry(settings=s)._resolve_route_decision("ocr")
+    assert decision.preferred_provider == "ovh"
+    assert decision.preferred_model == "qwen3-vl-30b-a3b"
+    assert model_supports_vision("ovh", decision.preferred_model)
+    assert resolve_pricing_model("ocr") == decision.preferred_model
+    assert token_weight("ocr") == token_weight("vision_x")
 
 
 def test_resolve_vision_x_alias_to_qwen():

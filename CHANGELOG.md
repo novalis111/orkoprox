@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Alias `ocr` now resolves to `qwen3-vl-30b-a3b`** (was Mistral-Small-3.2). Mistral
+  returned all-null fields or `[unleserlich]` for readable images in 5 of 25 calls,
+  qwen3-vl in 0 of 25. About 1.6x cost per call, quota weight 1.87x, context 32k
+  instead of 131k: requests above 32k tokens are rejected upstream. `vision` is
+  unchanged. Override with `MODEL_ALIAS_OCR` to go back.
+
 ## [0.3.4] - 2026-12-15
 
 ### Fixed

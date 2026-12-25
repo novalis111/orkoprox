@@ -345,12 +345,18 @@ class Settings(BaseSettings):
     # gpt-oss & Co.). Siehe `_REASONING_MODEL_HIGH_FLOOR` in router.py.
     reasoning_min_tokens: int = 8000
 
-    # Vision/OCR: Mistral-Small-3.2-24B (multimodal, 131k ctx, $0.10/$0.31).
+    # OCR: qwen3-vl-30b-a3b seit 2026-12-25. Mistral-Small-3.2 antwortete auf
+    # dasselbe lesbare Bild mal richtig, mal mit leeren Feldern oder nur
+    # "[unleserlich]" (finish_reason=stop, 5 von 25; qwen3-vl 0 von 25). Solche
+    # Antworten sind nicht leer, der empty_content-Schutz greift dort nicht.
+    # Kosten ca. 1,6x je Aufruf, Quota-Gewicht 1.87x, Kontext 32k statt 131k.
+    # Zurueck ohne Code: MODEL_ALIAS_OCR=ovh/Mistral-Small-3.2-24B-Instruct-2506.
+    # Vision: Mistral-Small-3.2-24B (multimodal, 131k ctx, $0.10/$0.31).
     # Premium-Vision (vision_x): qwen3-vl-30b-a3b (32k ctx, $0.15/$0.58) seit
     # 2026-11-27, vorher Qwen2.5-VL-72B ($1.01 sym., EOL 2027-02-10). Notfall-
     # kandidat (beste Qualitaet im Golden-Eval, aber Quota-Gewicht 10.29x):
     # ovh/Qwen3.8-27B. Explizit anfordern, kein Default.
-    model_alias_ocr: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
+    model_alias_ocr: str = "ovh/qwen3-vl-30b-a3b"
     model_alias_vision: str = "ovh/Mistral-Small-3.2-24B-Instruct-2506"
     model_alias_vision_x: str = "ovh/qwen3-vl-30b-a3b"
     # Image-Generation (W3-Pre.3, 2026-05-04): SDXL kostenlos auf OVH.
