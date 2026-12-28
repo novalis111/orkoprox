@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# orkoprox pre-push hook: the single list of gates, mirrors CI (.github/workflows/ci.yml).
+# Enable with `make hooks`; emergency exit `git push --no-verify`. Gate lines have
+# the form `bash scripts/gates/check_<name>.sh`; scripts/lib/gate_extract.py reads
+# them. New gate = new line + script, nothing else.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+bash scripts/gates/check_ruff.sh
+bash scripts/gates/check_pyright.sh
+bash scripts/gates/check_pytest.sh
