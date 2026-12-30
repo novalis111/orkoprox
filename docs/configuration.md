@@ -1,3 +1,4 @@
+<!-- AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen. -->
 # Configuration
 
 All configuration is via environment variables. Copy `.env.example` to `.env`
@@ -39,7 +40,7 @@ override the built-in defaults.
 | `OLLAMA_PROVIDER_ALIASES` | _(empty)_ | Extra provider prefixes routed to the local Ollama, comma-separated |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Root URL of the local Ollama server (native `/api/chat`; trailing `/v1` is stripped) |
 | `OLLAMA_DEFAULT_MODEL` | `gemma4:12b` | Default model for local Ollama aliases (`local`, `classify`, `draft`) |
-| `OLLAMA_NUM_CTX` | `8192` | Context window (`options.num_ctx`) sent on every `/api/chat` call so Ollama does not reload the preloaded model |
+| `OLLAMA_NUM_CTX` | `8192` | Context window (`options.num_ctx`) sent on every `/api/chat` call so Ollama does not reload the preloaded model; prompts exceeding this window are rejected with HTTP 400 (`context_length_exceeded`) instead of being silently truncated |
 | `OLLAMA_TIMEOUT_SECONDS` | `300` | Upstream timeout of the local Ollama when it is the last candidate in the chain |
 | `OLLAMA_FALLBACK_TIMEOUT_SECONDS` | `20` | Time budget for Ollama while a fallback provider still follows in the chain (`0` = off) |
 | `OLLAMA_COOLDOWN_SECONDS` | `60` | Cooldown for Ollama (all aliases) after a timeout or network error |
@@ -143,8 +144,8 @@ See [Reranking](rerank.md) for the contract, strategies and measurements.
 
 | Variable | Default | Description |
 |---|---|---|
-| `REDIS_URL` | _(optional)_ | Redis for shared metering. Empty = in-process fallback |
-| `POLICY_FILE` | _(optional)_ | TOML policy file (aliases + limits + quotas), hot-reloadable |
+| `REDIS_URL` | _(optional)_ | Redis for shared metering. Empty = in-process fallback. In `docker-compose.yml`, Redis runs with AOF + RDB persistence (`--appendonly yes --save 60 1`) on `redis-data:/data` so usage counters survive restarts; an ephemeral Redis (`appendonly=no`, `save=""`) triggers a startup warning |
+| `POLICY_FILE` | _(optional)_ | TOML policy file (aliases + limits + quotas), hot-reloadable. On startup and reload, `[quota.default]` and `[quota.keys.*]` are synced to `metering:config:*` for `PROXY_API_KEYS` without resetting usage counters; keys without an effective quota emit startup and request-time warnings |
 | `AUDIT_LOG_ENABLED` | `false` | Append-only audit log (key prefixes only) |
 | `METRICS_ENABLED` | `true` | Expose `/metrics` (Prometheus); admin plane, needs a key from `ADMIN_API_KEYS` |
 | `PROXY_METRICS_API_KEY` | _(optional)_ | Alerter only: admin key it sends to `/metrics` (`scripts/alerter.py`) |

@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1229): Tiefen-Audit, Datei vollstaendig gelesen.
 """Reranking: strategy chain with latency budget, score cache and labelling.
 
 `/v1/rerank` is not a single provider call but a chain of strategies
@@ -369,12 +370,18 @@ _INSTRUCT_TEMPLATE = (
     "the query\nQuery: {query}"
 )
 
-# Calibration on a golden set (54 relevant, 999 irrelevant pairs per model):
-# center/scale such that 0.5 is the best separation and >= 0.1 keeps practically
-# all relevant documents (gemma2: 53/54, bge-m3: 54/54). Qwen3-Embedding-8B is NOT
-# calibrated (defaults; too slow as a rerank model). Key = lowercase model name.
+# Calibration on a golden set (54 relevant, 999 irrelevant pairs per model).
+# gemma2 (the reference, `embedding_hq`): 0.5 is the best separation and >= 0.1
+# keeps practically all relevant documents (53/54).
+# bge-m3 is the fallback while gemma2 is cold, so it must NOT be calibrated on its
+# own: a client with a fixed min_score would get other hits depending on the cache.
+# It is fitted to the gemma2 scale instead (quantile match of the cosines of the
+# same 1053 pairs). Checked by tests/test_rerank_score_scale.py: re-fit it whenever
+# the gemma2 values change. >= 0.1 keeps 54/54.
+# Qwen3-Embedding-8B is NOT calibrated (defaults; too slow as a rerank model).
+# Key = lowercase model name.
 _EMBEDDING_PROFILES: dict[str, EmbeddingProfile] = {
-    "bge-m3": EmbeddingProfile("{query}", 0.478, 0.02),
+    "bge-m3": EmbeddingProfile("{query}", 0.526, 0.052),
     "bge-multilingual-gemma2": EmbeddingProfile(_INSTRUCT_TEMPLATE, 0.281, 0.05),
     "qwen3-embedding-8b": EmbeddingProfile(_INSTRUCT_TEMPLATE, 0.5, 0.08),
 }

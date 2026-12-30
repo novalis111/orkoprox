@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 from __future__ import annotations
 
 import logging

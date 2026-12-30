@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 """Ollama hangs without closing the port -> fast fallback to OVH.
 
 Aliases with ``fallback_providers_*="ollama,ovh"`` have a fallback, but it would

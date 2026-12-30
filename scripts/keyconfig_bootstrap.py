@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 """KeyConfig bootstrap script for orkoprox.
 
 Problem:
@@ -33,8 +34,9 @@ from __future__ import annotations
 import argparse
 import logging
 import os
-import re
 import sys
+
+from app.token_metering import derive_tenant_id
 
 logger = logging.getLogger("keyconfig_bootstrap")
 
@@ -51,26 +53,6 @@ TIER_QUOTAS: dict[str, dict[str, int]] = {
     "pro": {"monthly": 120_000_000, "daily": 8_000_000},    # alias for professional
     "enterprise": {"monthly": 400_000_000, "daily": 26_666_667},  # 400M/mo
 }
-
-# Optional: keys may carry a short prefix to derive tenant_id automatically.
-# Pattern: <prefix>_<slug>_<random>  e.g. "acme_tenant1_abc123"
-_KEY_PREFIX_RE = re.compile(r"^([a-z]+)_([a-z0-9-]+)_")
-
-
-def derive_tenant_id(api_key: str) -> tuple[str, str]:
-    """Derive tenant_id and package from an optional key prefix.
-
-    Keys with pattern ``<prefix>_<slug>_<random>`` map to
-    tenant_id=<slug> and package=<prefix>. Keys without a recognisable
-    prefix fall back to tenant_id="unknown", package="legacy".
-
-    Returns (tenant_id, package).
-    """
-    m = _KEY_PREFIX_RE.match(api_key)
-    if not m:
-        return "unknown", "legacy"
-    prefix, slug = m.group(1), m.group(2)
-    return slug, prefix
 
 
 def resolve_tier_quota(

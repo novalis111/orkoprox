@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 """Admin-plane authentication — strictly separate from the data plane.
 
 The admin plane (/v1/admin/*: key management, tenant usage) is guarded by a

@@ -833,7 +833,7 @@ async def test_embedding_llm_shares_the_vector_cache() -> None:
 
 def test_embedding_profile_lookup_is_case_insensitive_with_default() -> None:
     m3 = embedding_profile("BGE-M3")
-    assert (m3.query_template, m3.calib_center, m3.calib_scale) == ("{query}", 0.478, 0.02)
+    assert (m3.query_template, m3.calib_center, m3.calib_scale) == ("{query}", 0.526, 0.052)
     gemma = embedding_profile("BGE-Multilingual-Gemma2")
     assert gemma.query_template == _INSTRUCT_PREFIX + "{query}"
     assert (gemma.calib_center, gemma.calib_scale) == (0.281, 0.05)

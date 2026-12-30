@@ -1,6 +1,8 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 from __future__ import annotations
 
 import json
+import math
 import time
 from typing import Any, AsyncIterator
 from uuid import uuid4
@@ -14,6 +16,55 @@ from app.providers.openai_compatible import RETRYABLE_STATUS, OpenAICompatiblePr
 # Must match the loaded Ollama model, otherwise Ollama evicts it and reloads it
 # with the server default (e.g. 32k), causing minutes of disk IO pressure.
 DEFAULT_OLLAMA_NUM_CTX = 8192
+
+# Conservative prompt token estimation for pre-flight context-window protection.
+# Ollama silently truncates prompts that exceed ``options.num_ctx`` instead of
+# failing; rejecting oversized prompts up front (plus verifying
+# ``prompt_eval_count`` on the response) prevents answers to cut-off prompts.
+_ESTIMATE_BYTES_PER_TOKEN = 3.5
+_MESSAGE_OVERHEAD_TOKENS = 4
+_REPLY_PRIMING_TOKENS = 2
+
+
+def _estimate_text_tokens(text: str) -> int:
+    """Conservative dependency-free token estimate for multilingual/code/JSON text."""
+    if not text:
+        return 0
+    byte_est = math.ceil(len(text.encode("utf-8")) / _ESTIMATE_BYTES_PER_TOKEN)
+    word_est = len(text.split())
+    return max(byte_est, word_est)
+
+
+def estimate_ollama_prompt_tokens(ollama_payload: dict[str, Any]) -> int:
+    """Estimate prompt tokens of an outbound Ollama ``/api/chat`` payload.
+
+    Accounts for all messages (content, tool calls, tool names, per-message
+    chat-template framing), tool definitions, and structured-output schemas.
+    """
+    tokens = _REPLY_PRIMING_TOKENS
+    for msg in ollama_payload.get("messages") or []:
+        if not isinstance(msg, dict):
+            continue
+        tokens += _MESSAGE_OVERHEAD_TOKENS
+        content = msg.get("content")
+        if isinstance(content, str) and content:
+            tokens += _estimate_text_tokens(content)
+        tool_calls = msg.get("tool_calls")
+        if tool_calls:
+            tokens += _estimate_text_tokens(json.dumps(tool_calls, ensure_ascii=False))
+        tool_name = msg.get("tool_name")
+        if isinstance(tool_name, str) and tool_name:
+            tokens += _estimate_text_tokens(tool_name)
+
+    tools = ollama_payload.get("tools")
+    if isinstance(tools, list) and tools:
+        tokens += _estimate_text_tokens(json.dumps(tools, ensure_ascii=False))
+
+    fmt = ollama_payload.get("format")
+    if isinstance(fmt, dict):
+        tokens += _estimate_text_tokens(json.dumps(fmt, ensure_ascii=False))
+
+    return tokens
 
 
 def _normalize_ollama_base_url(base_url: str) -> str:
@@ -318,10 +369,48 @@ class OllamaProvider(OpenAICompatibleProvider):
 
         return ollama_payload
 
+    def _ensure_prompt_fits_num_ctx(self, ollama_payload: dict[str, Any]) -> int:
+        """Fail loudly with HTTP 400 instead of letting Ollama silently truncate."""
+        estimated = estimate_ollama_prompt_tokens(ollama_payload)
+        if estimated >= self.num_ctx:
+            raise ProviderError(
+                f"{self.name} prompt exceeds context window "
+                f"(estimated ~{estimated} tokens >= num_ctx={self.num_ctx}); "
+                "shorten the prompt, raise OLLAMA_NUM_CTX, or use a larger-context model",
+                status_code=400,
+                code="context_length_exceeded",
+                retryable=False,
+                details={
+                    "provider_status": 400,
+                    "num_ctx": self.num_ctx,
+                    "estimated_prompt_tokens": estimated,
+                },
+            )
+        return estimated
+
+    def _ensure_prompt_eval_not_truncated(self, data: dict[str, Any]) -> None:
+        """Defense in depth: reject if Ollama reports prompt_eval_count >= num_ctx."""
+        prompt_eval_count = int(data.get("prompt_eval_count") or 0)
+        if prompt_eval_count >= self.num_ctx:
+            raise ProviderError(
+                f"{self.name} prompt reached/exceeded context window "
+                f"(prompt_eval_count={prompt_eval_count} >= num_ctx={self.num_ctx}); "
+                "refusing silently truncated response",
+                status_code=400,
+                code="context_length_exceeded",
+                retryable=False,
+                details={
+                    "provider_status": 400,
+                    "num_ctx": self.num_ctx,
+                    "prompt_eval_count": prompt_eval_count,
+                },
+            )
+
     async def chat_completions(
         self, payload: dict[str, Any], ctx: ProviderRequestContext
     ) -> dict[str, Any]:
         ollama_payload = self._build_ollama_chat_payload(payload, stream=False)
+        self._ensure_prompt_fits_num_ctx(ollama_payload)
         url = f"{self.base_url}/api/chat"
         timeout = httpx.Timeout(self._effective_timeout_s(ctx))
 
@@ -370,6 +459,9 @@ class OllamaProvider(OpenAICompatibleProvider):
                 details={"provider_status": resp.status_code, "provider_response": data},
             )
 
+        if isinstance(data, dict):
+            self._ensure_prompt_eval_not_truncated(data)
+
         return _ollama_response_to_openai(
             data if isinstance(data, dict) else {},
             fallback_model=str(ollama_payload["model"]),
@@ -381,6 +473,7 @@ class OllamaProvider(OpenAICompatibleProvider):
         ctx: ProviderRequestContext,
     ) -> AsyncIterator[bytes]:
         ollama_payload = self._build_ollama_chat_payload(payload, stream=True)
+        self._ensure_prompt_fits_num_ctx(ollama_payload)
         url = f"{self.base_url}/api/chat"
         timeout = httpx.Timeout(self.timeout_s, connect=self._effective_timeout_s(ctx))
         client = httpx.AsyncClient(timeout=timeout)
@@ -480,6 +573,7 @@ class OllamaProvider(OpenAICompatibleProvider):
                         )
 
                     if done:
+                        self._ensure_prompt_eval_not_truncated(item)
                         done_reason = item.get("done_reason")
                         finish_reason = (
                             "tool_calls"

@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 """Ollama local-first provider: native /api/chat, num_ctx, routing, no embeddings.
 
 A dedicated provider module, not a CUSTOM_PROVIDERS entry, because Ollama has
@@ -19,7 +20,11 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.providers.base import ProviderError, ProviderRequestContext
-from app.providers.ollama import DEFAULT_OLLAMA_NUM_CTX, OllamaProvider
+from app.providers.ollama import (
+    DEFAULT_OLLAMA_NUM_CTX,
+    OllamaProvider,
+    estimate_ollama_prompt_tokens,
+)
 from app.providers.openai_compatible import OpenAICompatibleProvider
 from app.providers.router import PROVIDER_ALIASES, ProviderRegistry
 
@@ -621,3 +626,242 @@ def test_ollama_stream_http_error_raises_provider_error(monkeypatch):
         asyncio.run(_drain())
     assert "gpu oom" in str(exc_info.value)
     assert exc_info.value.retryable is True
+
+
+# ── Context-window protection: clear error instead of silent truncation ─────
+
+
+def test_ollama_rejects_oversized_prompt_before_calling_server(monkeypatch):
+    """A prompt exceeding num_ctx=8192 fails loudly with 400 instead of being silently truncated."""
+    import app.providers.ollama as ollama_mod
+
+    called = False
+
+    class _ForbidHttpClient(_FakeAsyncClient):
+        async def post(self, url, headers=None, json=None):
+            nonlocal called
+            called = True
+            return await super().post(url, headers=headers, json=json)
+
+    monkeypatch.setattr(ollama_mod.httpx, "AsyncClient", _ForbidHttpClient)
+    provider = OllamaProvider(
+        name="ollama",
+        base_url="http://127.0.0.1:11434",
+        default_model="gemma4:12b",
+        timeout_s=30,
+        num_ctx=8192,
+    )
+    # ~10k words / ~40k bytes — clearly above 8192 context tokens.
+    oversized_text = "wort " * 9000
+
+    with pytest.raises(ProviderError) as exc_info:
+        asyncio.run(
+            provider.chat_completions(
+                {"messages": [{"role": "user", "content": oversized_text}]},
+                _ctx(),
+            )
+        )
+
+    err = exc_info.value
+    assert called is False, "oversized prompt must be rejected before calling Ollama"
+    assert err.status_code == 400
+    assert err.code == "context_length_exceeded"
+    assert err.retryable is False
+    assert err.details["provider_status"] == 400
+    assert err.details["num_ctx"] == 8192
+    assert err.details["estimated_prompt_tokens"] >= 8192
+    assert "num_ctx=8192" in str(err)
+
+
+def test_ollama_stream_rejects_oversized_prompt_before_calling_server(monkeypatch):
+    import app.providers.ollama as ollama_mod
+
+    called = False
+
+    class _ForbidStreamClient(_FakeAsyncClient):
+        def stream(self, method, url, headers=None, json=None):
+            nonlocal called
+            called = True
+            return super().stream(method, url, headers=headers, json=json)
+
+    monkeypatch.setattr(ollama_mod.httpx, "AsyncClient", _ForbidStreamClient)
+    provider = OllamaProvider(
+        name="ollama",
+        base_url="http://127.0.0.1:11434",
+        default_model="gemma4:12b",
+        timeout_s=30,
+        num_ctx=512,
+    )
+    oversized_text = "x " * 600
+
+    async def _drain() -> None:
+        async for _ in provider.chat_completions_stream(
+            {"messages": [{"role": "user", "content": oversized_text}]},
+            _ctx(),
+        ):
+            pass
+
+    with pytest.raises(ProviderError) as exc_info:
+        asyncio.run(_drain())
+
+    assert called is False
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.code == "context_length_exceeded"
+    assert exc_info.value.retryable is False
+
+
+def test_ollama_counts_tools_and_schema_towards_context_budget(monkeypatch):
+    import app.providers.ollama as ollama_mod
+
+    monkeypatch.setattr(ollama_mod.httpx, "AsyncClient", _FakeAsyncClient)
+    provider = OllamaProvider(
+        name="ollama",
+        base_url="http://127.0.0.1:11434",
+        default_model="gemma4:12b",
+        timeout_s=30,
+        num_ctx=256,
+    )
+    huge_tools = [
+        {
+            "type": "function",
+            "function": {
+                "name": f"tool_{i}",
+                "description": "Long tool description text " * 10,
+                "parameters": {"type": "object", "properties": {"a": {"type": "string"}}},
+            },
+        }
+        for i in range(15)
+    ]
+    with pytest.raises(ProviderError) as exc_info:
+        asyncio.run(
+            provider.chat_completions(
+                {"messages": [{"role": "user", "content": "hi"}], "tools": huge_tools},
+                _ctx(),
+            )
+        )
+    assert exc_info.value.code == "context_length_exceeded"
+    assert estimate_ollama_prompt_tokens({"messages": [{"role": "user", "content": "hi"}]}) < 256
+
+
+def test_ollama_rejects_response_when_server_reports_prompt_eval_at_num_ctx(monkeypatch):
+    """Defense in depth: if a borderline prompt still hits num_ctx on Ollama, fail loudly."""
+    import app.providers.ollama as ollama_mod
+
+    monkeypatch.setattr(ollama_mod.httpx, "AsyncClient", _FakeAsyncClient)
+    _FakeAsyncClient.next_response = _FakeResponse(
+        200,
+        {
+            "model": "gemma4:12b",
+            "message": {"role": "assistant", "content": "truncated answer"},
+            "done": True,
+            "done_reason": "stop",
+            "prompt_eval_count": 8192,
+            "eval_count": 20,
+        },
+    )
+    provider = OllamaProvider(
+        name="ollama",
+        base_url="http://127.0.0.1:11434",
+        default_model="gemma4:12b",
+        timeout_s=30,
+        num_ctx=8192,
+    )
+    with pytest.raises(ProviderError) as exc_info:
+        asyncio.run(
+            provider.chat_completions(
+                {"messages": [{"role": "user", "content": "short borderline prompt"}]},
+                _ctx(),
+            )
+        )
+    err = exc_info.value
+    assert err.status_code == 400
+    assert err.code == "context_length_exceeded"
+    assert err.details["prompt_eval_count"] == 8192
+
+
+def test_ollama_stream_rejects_when_done_chunk_reports_prompt_eval_at_num_ctx(monkeypatch):
+    import app.providers.ollama as ollama_mod
+
+    monkeypatch.setattr(ollama_mod.httpx, "AsyncClient", _FakeAsyncClient)
+    _FakeAsyncClient.next_stream = _FakeStreamResponse(
+        200,
+        lines=[
+            json.dumps(
+                {
+                    "model": "gemma4:12b",
+                    "message": {"role": "assistant", "content": ""},
+                    "done": True,
+                    "done_reason": "stop",
+                    "prompt_eval_count": 8192,
+                    "eval_count": 1,
+                }
+            ),
+        ],
+    )
+    provider = OllamaProvider(
+        name="ollama",
+        base_url="http://127.0.0.1:11434",
+        default_model="gemma4:12b",
+        timeout_s=30,
+        num_ctx=8192,
+    )
+
+    async def _drain() -> None:
+        async for _ in provider.chat_completions_stream(
+            {"messages": [{"role": "user", "content": "borderline"}]},
+            _ctx(),
+        ):
+            pass
+
+    with pytest.raises(ProviderError) as exc_info:
+        asyncio.run(_drain())
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.code == "context_length_exceeded"
+
+
+def test_ollama_short_prompt_with_large_max_tokens_still_allowed(monkeypatch):
+    """Negative case: max_tokens=8192 on a short prompt must NOT be rejected."""
+    import app.providers.ollama as ollama_mod
+
+    monkeypatch.setattr(ollama_mod.httpx, "AsyncClient", _FakeAsyncClient)
+    provider = OllamaProvider(
+        name="ollama",
+        base_url="http://127.0.0.1:11434",
+        default_model="gemma4:12b",
+        timeout_s=30,
+        num_ctx=8192,
+    )
+    result = asyncio.run(
+        provider.chat_completions(
+            {"messages": [{"role": "user", "content": "Sag OK"}], "max_tokens": 8192},
+            _ctx(),
+        )
+    )
+    assert result["choices"][0]["message"]["content"] == "OK"
+
+
+def test_router_local_only_surfaces_400_without_cooling_down_ollama(monkeypatch):
+    """Router returns 400 context_length_exceeded on local-only chain without cooldown."""
+    import app.providers.ollama as ollama_mod
+
+    monkeypatch.setattr(ollama_mod.httpx, "AsyncClient", _FakeAsyncClient)
+    registry = ProviderRegistry(
+        settings=Settings(
+            _env_file=None,
+            ollama_num_ctx=512,
+            fallback_providers="ollama",
+            fallback_providers_local="ollama",
+        )
+    )
+    with pytest.raises(ProviderError) as exc_info:
+        asyncio.run(
+            registry.chat_completions(
+                "local",
+                {"model": "local", "messages": [{"role": "user", "content": "wort " * 600}]},
+                _ctx(),
+            )
+        )
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.code == "context_length_exceeded"
+    # Payload error must NOT poison Ollama for subsequent valid requests.
+    assert registry._is_cooling_down("ollama", scope="local") is False

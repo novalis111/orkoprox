@@ -1,3 +1,4 @@
+<!-- AUDITED-2026-12-29 (orkoprox-befund-buendel-1229): Tiefen-Audit, Datei vollstaendig gelesen. -->
 # Reranking (`POST /v1/rerank`)
 
 orkoprox reranks with a **strategy chain under a latency budget**, not with a
@@ -24,9 +25,15 @@ Default chain: `RERANK_CHAIN=embedding_hq,embedding,cross_encoder`
 
 Every strategy returns one score per document in `[0, 1]`. Embedding
 strategies calibrate cosine similarity per model with
-`sigmoid((cos − center) / scale)` (values measured on a graded golden set), so
-scores of the two embedding models are on a comparable scale: `0.5` is the
-best separating threshold, `≥ 0.1` keeps practically all relevant documents.
+`sigmoid((cos − center) / scale)` (values measured on a graded golden set).
+`bge-multilingual-gemma2` sets the scale (`0.5` is its best separating
+threshold, `≥ 0.1` keeps practically all relevant documents); `bge-m3` is fitted
+to it, because it answers whenever `embedding_hq` is cold. A fixed `min_score`
+therefore passes about the same number of hits cold and warm. It is not the same
+model: single documents near the threshold can still flip (about 5 % at `0.4`
+on the golden set, where the fallback keeps 47 of 54 relevant documents and
+`embedding_hq` 51). `cross_encoder` and `llm` have their own scales; the
+`strategy` field of the response says which one answered.
 
 ## Caches
 

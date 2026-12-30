@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 # orkoprox declarative policy (example)
 #
 # Point POLICY_FILE at a copy of this file to configure routing aliases,
@@ -34,8 +35,22 @@ rate_limit_per_minute  = 120
 rate_limit_burst       = 30
 rate_limit_concurrency = 8
 
-# Default per-key budgets (virtual tokens). Used as the default when a key is
-# created without explicit limits.
+# Default per-key budgets (virtual tokens). Synced to all PROXY_API_KEYS on
+# startup (and on POST /v1/admin/policy/reload), and used as the default when a
+# key is created via /v1/admin/metering/keys without explicit limits.
 [quota.default]
 daily_token_limit   = 1_000_000
 monthly_token_limit = 20_000_000
+
+# Optional per-key / per-tenant overrides. Never commit raw API keys to git —
+# match keys from PROXY_API_KEYS by tenant_id (derived from "<pkg>_<tenant>_<secret>"),
+# by key_prefix, by key_sha256, or via an env var name (key_env).
+#
+# [quota.keys.tenant-a]
+# tenant_id           = "tenant-a"
+# package             = "business"
+# daily_token_limit   = 2_500_000
+# monthly_token_limit = 40_000_000
+# key_env             = "API_KEY_TENANT_A"   # optional exact match via env var
+# key_prefix          = "app_tenant-a_"      # optional prefix match
+# key_sha256          = ""                   # optional hex SHA-256 match

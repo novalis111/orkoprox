@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 """Tests for TokenMeteringService in Zero-Config mode (no Redis, in-memory store).
 
 The key property: TokenMeteringService() with no arguments uses MemoryStore

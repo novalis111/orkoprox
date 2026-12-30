@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 """Pluggable key-value storage for metering and caches.
 
 The gateway needs a small set of storage operations: store/fetch a JSON blob
@@ -97,6 +98,38 @@ class RedisStore:
                 break
         return keys
 
+    def check_persistence(self) -> tuple[bool, str]:
+        """Inspect Redis persistence settings (AOF / RDB).
+
+        Returns ``(is_persistent, mode)``:
+        - ``(False, "redis_ephemeral")`` when both ``appendonly`` is disabled and
+          ``save`` is empty (a Redis restart wipes all counters and quotas).
+        - ``(True, "redis_persistent")`` when AOF or RDB snapshotting is enabled.
+        - ``(True, "redis_unknown")`` if the server disallows ``CONFIG GET``
+          (e.g. managed Redis or test doubles).
+        """
+        config_get = getattr(self._r, "config_get", None)
+        if not callable(config_get):
+            return True, "redis_unknown"
+        try:
+            aof_raw = config_get("appendonly")
+            save_raw = config_get("save")
+        except Exception:  # noqa: BLE001 — restricted Redis or fake without CONFIG
+            return True, "redis_unknown"
+        if not isinstance(aof_raw, dict) or not isinstance(save_raw, dict):
+            return True, "redis_unknown"
+        aof_val = aof_raw.get("appendonly", aof_raw.get(b"appendonly", ""))
+        save_val = save_raw.get("save", save_raw.get(b"save", ""))
+        aof_str = (
+            aof_val.decode() if isinstance(aof_val, bytes) else str(aof_val or "")
+        ).strip().lower()
+        save_str = (
+            save_val.decode() if isinstance(save_val, bytes) else str(save_val or "")
+        ).strip()
+        if aof_str in {"", "no", "0", "false"} and not save_str:
+            return False, "redis_ephemeral"
+        return True, "redis_persistent"
+
 
 class MemoryStore:
     """In-process, thread-safe KeyValueStore with lazy TTL expiry.
@@ -157,3 +190,7 @@ class MemoryStore:
                 self._evict_if_expired(key)
             seen = set(self._str) | set(self._fields)
             return [k for k in seen if k.startswith(prefix)]
+
+    def check_persistence(self) -> tuple[bool, str]:
+        """In-process memory never survives a restart."""
+        return False, "in_memory"

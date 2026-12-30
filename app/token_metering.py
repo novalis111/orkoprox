@@ -1,3 +1,4 @@
+# AUDITED-2026-12-29 (orkoprox-befund-buendel-1228-2): Tiefen-Audit, Datei vollstaendig gelesen.
 """Token Metering — per-key usage tracking and budget enforcement.
 
 Tracks token consumption per API key with daily AND monthly budgets.
@@ -24,13 +25,18 @@ Monthly quota:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import os
+import re
 import time
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from app.policy import Policy, QuotaKeyRule
     from app.storage import KeyValueStore
 
 logger = logging.getLogger(__name__)
@@ -51,6 +57,34 @@ QUOTA_CRITICAL_PCT = 95
 
 # If only daily_token_limit is set, derive monthly = daily * 30.
 DEFAULT_DAILY_TO_MONTHLY_FACTOR = 30  # x30 for keys without an explicit monthly
+
+# Optional key prefix pattern: <package>_<tenant_slug>_<random>
+# Example: "acme_tenant-a_abc123" -> tenant_id="tenant-a", package="acme"
+_KEY_PREFIX_RE = re.compile(r"^([a-z]+)_([a-z0-9-]+)_")
+
+# Minimum interval (seconds) between repeated request-time warnings for the same
+# unconfigured API key, so high request rates do not flood logs while still
+# surfacing unbounded spend promptly and periodically.
+UNCONFIGURED_KEY_WARN_INTERVAL_S: float = 300.0
+
+
+def derive_tenant_id(api_key: str) -> tuple[str, str]:
+    """Derive ``(tenant_id, package)`` from an optional structured key prefix.
+
+    Keys matching ``<prefix>_<slug>_<random>`` map to ``(slug, prefix)``.
+    Unstructured keys fall back to ``("unknown", "legacy")``.
+    """
+    m = _KEY_PREFIX_RE.match(api_key)
+    if not m:
+        return "unknown", "legacy"
+    return m.group(2), m.group(1)
+
+
+def _mask_api_key(api_key: str) -> str:
+    """Return a non-secret key prefix suitable for logs (never the full key)."""
+    if len(api_key) <= 8:
+        return "***"
+    return api_key[:8] + "..."
 
 
 def quota_status_for(pct: int) -> str:
@@ -117,6 +151,7 @@ class KeyConfig:
         monthly_token_limit: int = 0,
         package: str = "",
         active: bool = True,
+        quota_source: str = "",
     ) -> None:
         self.tenant_id = tenant_id
         self.daily_token_limit = daily_token_limit
@@ -128,15 +163,19 @@ class KeyConfig:
             self.monthly_token_limit = monthly_token_limit
         self.package = package
         self.active = active
+        self.quota_source = quota_source
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "tenant_id": self.tenant_id,
             "daily_token_limit": self.daily_token_limit,
             "monthly_token_limit": self.monthly_token_limit,
             "package": self.package,
             "active": self.active,
         }
+        if self.quota_source:
+            out["quota_source"] = self.quota_source
+        return out
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> KeyConfig:
@@ -146,6 +185,7 @@ class KeyConfig:
             monthly_token_limit=int(data.get("monthly_token_limit", 0)),
             package=data.get("package", ""),
             active=data.get("active", True),
+            quota_source=str(data.get("quota_source", "") or ""),
         )
 
 
@@ -232,6 +272,7 @@ class TokenMeteringService:
         redis_client: Any | None = None,
         header_prefix: str = "X-Orkoprox",
         store: "KeyValueStore | None" = None,
+        unconfigured_warn_interval_s: float = UNCONFIGURED_KEY_WARN_INTERVAL_S,
     ) -> None:
         # Storage backend: an explicit store wins; else a Redis client wraps to
         # RedisStore; else the Zero-Config in-memory fallback. Metering always
@@ -254,6 +295,9 @@ class TokenMeteringService:
         # Negative cache: api_key -> monotonic timestamp of the lookup miss. Entries older
         # than NEGATIVE_CACHE_TTL_S are asked again (the key may exist by now).
         self._negative_cache: dict[str, float] = {}
+        # Rate-limit per-key warnings when a request arrives for an unconfigured key.
+        self._unconfigured_warn_interval_s = max(0.0, float(unconfigured_warn_interval_s))
+        self._unconfigured_warn_ts: dict[str, float] = {}
 
     @property
     def enabled(self) -> bool:
@@ -267,12 +311,211 @@ class TokenMeteringService:
         self._config_cache[api_key] = config
         # Invalidate the negative cache — a previously cached miss is obsolete now.
         self._negative_cache.pop(api_key, None)
+        self._unconfigured_warn_ts.pop(api_key, None)
         logger.info(
             "Metering key registered: tenant=%s, daily=%d, monthly=%d",
             config.tenant_id,
             config.daily_token_limit,
             config.monthly_token_limit,
         )
+
+    @staticmethod
+    def _match_policy_rule(
+        api_key: str,
+        rules: list["QuotaKeyRule"],
+        env: Mapping[str, str],
+    ) -> "QuotaKeyRule | None":
+        """Match an API key against declarative ``[quota.keys.*]`` rules.
+
+        Precedence: exact ``key_env`` > exact ``key_sha256`` > longest
+        ``key_prefix`` > ``tenant_id`` derived from ``<pkg>_<tenant>_<secret>``.
+        """
+        for rule in rules:
+            if rule.key_env:
+                candidate = (env.get(rule.key_env) or "").strip()
+                if candidate and candidate == api_key:
+                    return rule
+
+        key_digest = hashlib.sha256(api_key.encode("utf-8")).hexdigest().lower()
+        for rule in rules:
+            if rule.key_sha256 and rule.key_sha256 == key_digest:
+                return rule
+
+        prefix_matches = [
+            rule for rule in rules if rule.key_prefix and api_key.startswith(rule.key_prefix)
+        ]
+        if prefix_matches:
+            prefix_matches.sort(key=lambda r: len(r.key_prefix), reverse=True)
+            return prefix_matches[0]
+
+        derived_tenant, _ = derive_tenant_id(api_key)
+        if derived_tenant != "unknown":
+            for rule in rules:
+                if rule.key_env or rule.key_sha256 or rule.key_prefix:
+                    continue
+                if rule.tenant_id == derived_tenant or rule.name == derived_tenant:
+                    return rule
+        return None
+
+    def sync_policy_quotas(
+        self,
+        policy: "Policy",
+        api_keys: Iterable[str],
+        *,
+        environ: Mapping[str, str] | None = None,
+    ) -> dict[str, int]:
+        """Seed or update per-key quotas in the store from a versioned ``Policy``.
+
+        Usage counters (``metering:usage:*``) are never touched — only
+        ``metering:config:{api_key}`` entries are written.
+
+        Rules:
+        - Explicit ``[quota.keys.<name>]`` matches always register/update the key.
+        - ``[quota.default]`` seeds any key that has no existing config, and
+          updates configs previously seeded by ``policy_default``; manual admin
+          registrations are preserved.
+        """
+        env = os.environ if environ is None else environ
+        rules = list(policy.quota_keys.values())
+
+        # Collect deduplicated candidate keys from PROXY_API_KEYS plus any key_env rules.
+        ordered_keys: list[str] = []
+        seen: set[str] = set()
+        for raw in api_keys:
+            k = raw.strip()
+            if k and k not in seen:
+                seen.add(k)
+                ordered_keys.append(k)
+        for rule in rules:
+            if rule.key_env:
+                env_key = (env.get(rule.key_env) or "").strip()
+                if env_key and env_key not in seen:
+                    seen.add(env_key)
+                    ordered_keys.append(env_key)
+
+        default_daily = int(policy.quota_defaults.get("daily_token_limit", 0))
+        default_monthly = int(policy.quota_defaults.get("monthly_token_limit", 0))
+        has_defaults = default_daily > 0 or default_monthly > 0
+
+        registered = 0
+        updated = 0
+        preserved = 0
+        unconfigured = 0
+
+        for api_key in ordered_keys:
+            existing = self.get_key_config(api_key)
+            derived_tenant, derived_pkg = derive_tenant_id(api_key)
+            matched = self._match_policy_rule(api_key, rules, env)
+
+            if matched is not None:
+                eff_daily = matched.daily_token_limit
+                eff_monthly = matched.monthly_token_limit
+                if eff_daily <= 0 and eff_monthly <= 0 and has_defaults:
+                    eff_daily = default_daily
+                    eff_monthly = default_monthly
+                cfg = KeyConfig(
+                    tenant_id=matched.tenant_id or derived_tenant,
+                    daily_token_limit=eff_daily,
+                    monthly_token_limit=eff_monthly,
+                    package=matched.package or derived_pkg,
+                    active=matched.active,
+                    quota_source="policy_key",
+                )
+                self.register_key(api_key, cfg)
+                if existing is None:
+                    registered += 1
+                else:
+                    updated += 1
+            elif has_defaults:
+                if existing is None or existing.quota_source == "policy_default":
+                    cfg = KeyConfig(
+                        tenant_id=derived_tenant,
+                        daily_token_limit=default_daily,
+                        monthly_token_limit=default_monthly,
+                        package=derived_pkg,
+                        active=True,
+                        quota_source="policy_default",
+                    )
+                    self.register_key(api_key, cfg)
+                    if existing is None:
+                        registered += 1
+                    else:
+                        updated += 1
+                else:
+                    preserved += 1
+            else:
+                if existing is None:
+                    unconfigured += 1
+                else:
+                    preserved += 1
+
+        return {
+            "registered": registered,
+            "updated": updated,
+            "preserved": preserved,
+            "unconfigured": unconfigured,
+        }
+
+    def warn_unconfigured_keys(self, api_keys: Iterable[str]) -> list[str]:
+        """Log a warning for every configured API key without an effective quota.
+
+        Returns the list of masked key prefixes that lack quota protection.
+        """
+        unconfigured: list[str] = []
+        seen: set[str] = set()
+        for raw in api_keys:
+            api_key = raw.strip()
+            if not api_key or api_key in seen:
+                continue
+            seen.add(api_key)
+            masked = _mask_api_key(api_key)
+            config = self.get_key_config(api_key)
+            if config is None:
+                logger.warning(
+                    "API key %s has no metering quota configured "
+                    "(no metering:config entry — spend is unbounded). "
+                    "Set [quota.default] or [quota.keys.*] in POLICY_FILE "
+                    "or register via /v1/admin/metering/keys.",
+                    masked,
+                )
+                unconfigured.append(masked)
+            elif (
+                config.active
+                and config.daily_token_limit <= 0
+                and config.monthly_token_limit <= 0
+            ):
+                logger.warning(
+                    "API key %s (tenant=%s) has unlimited metering quota "
+                    "(daily_token_limit=0, monthly_token_limit=0 — spend is unbounded).",
+                    masked,
+                    config.tenant_id,
+                )
+                unconfigured.append(masked)
+        return unconfigured
+
+    def check_store_persistence(self, *, warn_in_memory: bool = False) -> tuple[bool, str]:
+        """Verify that the underlying metering store persists counters across restarts."""
+        checker = getattr(self._store, "check_persistence", None)
+        if not callable(checker):
+            return True, "unknown"
+        result = checker()
+        if not isinstance(result, tuple) or len(result) != 2:
+            return True, "unknown"
+        is_persistent = bool(result[0])
+        mode = str(result[1])
+        if not is_persistent:
+            if mode == "redis_ephemeral":
+                logger.warning(
+                    "Redis metering store has persistence disabled "
+                    "(appendonly=no, save=''). Usage counters and quotas will be lost "
+                    "on Redis restart — enable AOF (--appendonly yes) or RDB (--save)."
+                )
+            elif mode == "in_memory" and warn_in_memory:
+                logger.warning(
+                    "Metering uses the in-memory store without REDIS_URL: "
+                    "usage counters and quotas reset on container restart."
+                )
+        return is_persistent, mode
 
     def revoke_key(self, api_key: str) -> None:
         """Deactivate a metered API key."""
@@ -325,6 +568,18 @@ class TokenMeteringService:
         """
         config = self.get_key_config(api_key)
         if config is None:
+            now_mono = time.monotonic()
+            last_warn = self._unconfigured_warn_ts.get(api_key)
+            if (
+                last_warn is None
+                or (now_mono - last_warn) >= self._unconfigured_warn_interval_s
+            ):
+                self._unconfigured_warn_ts[api_key] = now_mono
+                logger.warning(
+                    "Request allowed for API key %s without metering quota "
+                    "(no metering:config entry — spend is unbounded).",
+                    _mask_api_key(api_key),
+                )
             return True, None, DailyUsage()
         if not config.active:
             return False, config, DailyUsage()

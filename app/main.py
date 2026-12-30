@@ -1,3 +1,4 @@
+# AUDITED-PARTIAL-2026-12-29 (orkoprox-befund-buendel-1228-2): Kernpfade Policy-Sync, Metering, Budget-Enforcement und Admin-Endpunkte geprueft.
 from __future__ import annotations
 
 import asyncio
@@ -204,8 +205,37 @@ if settings.redis_url:
         _healthz_redis = None
 
 
+def _sync_policy_quotas_and_audit(*, check_persistence: bool = False) -> dict[str, int]:
+    """Sync versioned policy quotas into the metering store and warn on gaps.
+
+    - Applies ``[quota.keys.*]`` and ``[quota.default]`` from ``POLICY_FILE`` to
+      ``PROXY_API_KEYS`` without touching accumulated usage counters.
+    - Warns for any configured API key that still has no effective quota.
+    - Optionally verifies that the backing store persists counters across restarts.
+    """
+    summary: dict[str, int] = {
+        "registered": 0,
+        "updated": 0,
+        "preserved": 0,
+        "unconfigured": 0,
+    }
+    if policy_loader.enabled:
+        summary = metering_service.sync_policy_quotas(
+            policy_loader.policy, settings.api_keys
+        )
+    unconfigured = metering_service.warn_unconfigured_keys(settings.api_keys)
+    summary["unconfigured"] = len(unconfigured)
+    if check_persistence:
+        metering_service.check_store_persistence(warn_in_memory=settings.is_production)
+    return summary
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
+    try:
+        _sync_policy_quotas_and_audit(check_persistence=True)
+    except Exception as exc:  # noqa: BLE001 — do not block startup on transient store error
+        logger.warning("startup quota sync / persistence check failed: %s", exc)
     yield
     # Graceful shutdown: close Redis connections
     if _metering_redis is not None:
@@ -217,7 +247,7 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
             pass
 
 
-app = FastAPI(title="orkoprox", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="orkoprox", version="0.4.1", lifespan=lifespan)
 
 
 def _error_response(request_id: str, err: ProxyError) -> JSONResponse:
@@ -330,6 +360,23 @@ def _enforce_internal_auth(x_api_key: str | None, authorization: str | None) -> 
     return auth_key
 
 
+def _budget_exceeded_message(api_key: str, config: KeyConfig | None, usage: Any) -> str:
+    """Build an accurate 429 error message for daily or monthly budget exhaustion."""
+    if config and config.daily_token_limit > 0 and usage.total_tokens >= config.daily_token_limit:
+        return (
+            f"Daily token budget exceeded ({usage.total_tokens}/{config.daily_token_limit}). "
+            "Resets at midnight UTC."
+        )
+    if config and config.monthly_token_limit > 0:
+        monthly = metering_service.get_monthly_usage(api_key)
+        return (
+            f"Monthly token budget exceeded ({monthly.total_tokens}/{config.monthly_token_limit}). "
+            "Resets on the 1st of next month UTC."
+        )
+    limit = config.daily_token_limit if config else 0
+    return f"Daily token budget exceeded ({usage.total_tokens}/{limit}). Resets at midnight UTC."
+
+
 def _enforce_metering_budget(api_key: str | None) -> None:
     """Check token budget for metered keys. Raises 429 if exceeded.
 
@@ -346,11 +393,10 @@ def _enforce_metering_budget(api_key: str | None) -> None:
                 code="key_revoked",
                 message="API key has been revoked",
             )
-        limit = config.daily_token_limit if config else 0
         raise ProxyError(
             http_status=429,
             code="token_budget_exceeded",
-            message=f"Daily token budget exceeded ({usage.total_tokens}/{limit}). Resets at midnight UTC.",
+            message=_budget_exceeded_message(api_key, config, usage),
         )
 
 
@@ -374,11 +420,10 @@ def _budget_degrade_or_enforce(api_key: str | None) -> str | None:
     degrade = settings.budget_degrade_alias.strip()
     if degrade:
         return degrade
-    limit = config.daily_token_limit if config else 0
     raise ProxyError(
         http_status=429,
         code="token_budget_exceeded",
-        message=f"Daily token budget exceeded ({usage.total_tokens}/{limit}). Resets at midnight UTC.",
+        message=_budget_exceeded_message(api_key, config, usage),
     )
 
 
@@ -2618,6 +2663,12 @@ async def admin_reload_policy(
             message="no POLICY_FILE configured",
         )
     changed = policy_loader.reload_if_changed()
+    quota_summary: dict[str, int] = {
+        "registered": 0,
+        "updated": 0,
+        "preserved": 0,
+        "unconfigured": 0,
+    }
     if changed:
         apply_policy_to_settings(policy_loader.policy, settings)
         rate_limiter.reconfigure(
@@ -2625,6 +2676,7 @@ async def admin_reload_policy(
             burst=settings.rate_limit_burst,
             concurrency=settings.rate_limit_concurrency,
         )
+        quota_summary = _sync_policy_quotas_and_audit()
     audit_log.record("policy_reload", admin_key=mask_key(admin_key), changed=changed)
     return JSONResponse(
         {
@@ -2632,6 +2684,7 @@ async def admin_reload_policy(
             "reloaded": changed,
             "aliases": len(policy_loader.policy.aliases),
             "limits": len(policy_loader.policy.limits),
+            "quotas_synced": quota_summary["registered"] + quota_summary["updated"],
         }
     )
 
@@ -2779,9 +2832,19 @@ async def admin_register_metered_key(
         raise ProxyError(
             http_status=400, code="invalid_key", message="API key must be >= 40 characters"
         )
+    has_explicit_limits = (
+        "daily_token_limit" in body or "monthly_token_limit" in body
+    )
+    if not has_explicit_limits and policy_loader.enabled and policy_loader.policy.quota_defaults:
+        daily_limit = int(policy_loader.policy.quota_defaults.get("daily_token_limit", 0))
+        monthly_limit = int(policy_loader.policy.quota_defaults.get("monthly_token_limit", 0))
+    else:
+        daily_limit = int(body.get("daily_token_limit", 0))
+        monthly_limit = int(body.get("monthly_token_limit", 0))
     config = KeyConfig(
         tenant_id=body.get("tenant_id", ""),
-        daily_token_limit=int(body.get("daily_token_limit", 0)),
+        daily_token_limit=daily_limit,
+        monthly_token_limit=monthly_limit,
         package=body.get("package", ""),
         active=body.get("active", True),
     )
