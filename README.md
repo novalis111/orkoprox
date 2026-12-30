@@ -135,6 +135,7 @@ Copy `.env.example` to `.env` and edit. All settings are environment variables.
 | `POLICY_FILE` | _(optional)_ | Path to a TOML policy (aliases + limits + quotas). Hot-reloadable via the admin API |
 | `GUARD_ENABLED` | `true` | Enable content moderation pre/post filter |
 | `GUARD_BYPASS_KEYS` | _(optional)_ | Keys that skip the guard (internal service accounts) |
+| `GUARD_LOG_ONLY_CATEGORIES` | _(empty)_ | Guard categories that are logged instead of blocked, e.g. `Violent` |
 | `METRICS_ENABLED` | `true` | Expose `/metrics` Prometheus endpoint. Needs an admin key (`ADMIN_API_KEYS`); with none configured it answers 403 |
 | `BRAND_HEADER_PREFIX` | `X-Orkoprox` | Response header prefix — rename for white-label deployments |
 | `PRODUCTION_ALLOWED_PROVIDERS` | _(optional)_ | Allowlist of providers permitted in production environments |

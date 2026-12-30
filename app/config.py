@@ -14,6 +14,7 @@ from app.services.content_moderation import (
     GUARD_POST_FALLBACK_TIMEOUT_DEFAULT_S,
     GUARD_POST_TIMEOUT_DEFAULT_S,
     GUARD_PRE_TIMEOUT_DEFAULT_S,
+    parse_log_only_categories,
 )
 
 
@@ -528,6 +529,10 @@ class Settings(BaseSettings):
     # Allowlist of API keys that may skip the guard layer (e.g. internal,
     # already-PII-aware tooling). Comma-separated.
     guard_bypass_keys: str = ""
+    # Comma-separated guard categories (e.g. "Violent") that are logged instead of
+    # blocked, pre and post. A verdict with any further category still blocks.
+    # Unknown names stop the startup. Empty (default) = block as usual.
+    guard_log_only_categories: str = ""
     # Allowlist of use cases (X-Use-Case header) that may skip the PRE-guard.
     # Reserved for internal classifiers where benign business actions can be misread
     # as policy violations. The POST-guard still runs, so the model output stays
@@ -739,6 +744,16 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"OLLAMA_NUM_CTX must be positive, got {self.ollama_num_ctx}"
             )
+        return self
+
+    @property
+    def guard_log_only_category_set(self) -> frozenset[str]:
+        return parse_log_only_categories(self.guard_log_only_categories)
+
+    @model_validator(mode="after")
+    def validate_guard_log_only_categories(self) -> "Settings":
+        """A typo must stop the startup, not be ignored."""
+        parse_log_only_categories(self.guard_log_only_categories)
         return self
 
     @model_validator(mode="after")

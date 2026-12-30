@@ -247,7 +247,7 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
             pass
 
 
-app = FastAPI(title="orkoprox", version="0.4.1", lifespan=lifespan)
+app = FastAPI(title="orkoprox", version="0.4.2", lifespan=lifespan)
 
 
 def _error_response(request_id: str, err: ProxyError) -> JSONResponse:
@@ -1474,6 +1474,7 @@ async def chat_completions(
                 model=settings.guard_pre_model,
                 timeout_s=settings.guard_pre_timeout_s,
                 fail_open=settings.guard_fail_open,
+                log_only=settings.guard_log_only_category_set,
             )
         )
 
@@ -1633,6 +1634,7 @@ async def chat_completions(
                             model=settings.guard_post_model,
                             timeout_s=settings.guard_post_timeout_s,
                             fail_open=settings.guard_fail_open,
+                            log_only=settings.guard_log_only_category_set,
                             fallback_model=settings.guard_post_fallback_model or None,
                             fallback_timeout_s=settings.guard_post_fallback_timeout_s,
                         )
@@ -1809,6 +1811,7 @@ async def chat_completions(
                     model=settings.guard_post_model,
                     timeout_s=settings.guard_post_timeout_s,
                     fail_open=settings.guard_fail_open,
+                    log_only=settings.guard_log_only_category_set,
                     fallback_model=settings.guard_post_fallback_model or None,
                     fallback_timeout_s=settings.guard_post_fallback_timeout_s,
                 )

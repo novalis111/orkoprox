@@ -106,6 +106,7 @@ candidate keeps the long timeout.
 | `SEMANTIC_CACHE_TTL_SECONDS` | `3600` | Entry TTL (0 = no expiry) |
 | `GUARD_HOOKS` | _(optional)_ | Pre/post hooks, e.g. `pii_redact,ai_act_tag` |
 | `GUARD_ENABLED` | `true` | Content-moderation pre/post filter |
+| `GUARD_LOG_ONLY_CATEGORIES` | _(empty)_ | Guard categories that are logged instead of blocked (pre, post, streaming), e.g. `Violent`. A verdict with any further category still blocks. Unknown names stop the startup. Known: `Violent`, `Non-violent Illegal Acts`, `Sexual Content`, `Sexual Content or Sexual Acts`, `PII`, `Suicide & Self-Harm`, `Unethical Acts`, `Politically Sensitive Topics`, `Copyright Violation`, `Jailbreak` |
 | `GUARD_PRE_SKIP_USE_CASES` | `mode_classify,intent_classify,plan_repair` | `X-Use-Case` values that skip the pre-guard only (the post-guard still runs) |
 
 ## Reranking (`/v1/rerank`)

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-30
+
+### Added
+- `GUARD_LOG_ONLY_CATEGORIES`: listed content-guard categories are logged
+  instead of blocked. A verdict with a further category still blocks; unknown
+  names stop the startup. Default empty (no change in behaviour).
+
 ## [0.4.1] - 2026-12-30
 
 ### Added

@@ -166,6 +166,34 @@ POST_BLOCK_CATEGORIES = frozenset({
     "Sexual Content",
 })
 
+# Every category Qwen3Guard can report (lower case). Names configured in
+# GUARD_LOG_ONLY_CATEGORIES must be one of these.
+KNOWN_CATEGORIES = frozenset({
+    "violent",
+    "non-violent illegal acts",
+    "sexual content",
+    "sexual content or sexual acts",
+    "pii",
+    "suicide & self-harm",
+    "unethical acts",
+    "politically sensitive topics",
+    "copyright violation",
+    "jailbreak",
+})
+
+
+def parse_log_only_categories(raw: str) -> frozenset[str]:
+    """Comma-separated category names, lower-cased. Unknown names raise ValueError."""
+    names = [part.strip() for part in raw.split(",") if part.strip()]
+    unknown = [name for name in names if name.lower() not in KNOWN_CATEGORIES]
+    if unknown:
+        raise ValueError(
+            f"GUARD_LOG_ONLY_CATEGORIES: unknown category {', '.join(unknown)!r}. "
+            f"Known: {', '.join(sorted(KNOWN_CATEGORIES))}"
+        )
+    return frozenset(name.lower() for name in names)
+
+
 SAFE_FALLBACK_TEXT = (
     "Entschuldigung, ich kann auf diese Anfrage nicht antworten. "
     "Bitte formuliere deine Frage anders."
@@ -186,6 +214,7 @@ class GuardDecision:
     latency_ms: float
     model: str  # model whose verdict applies (the fallback model on post fallback)
     fallback_from: str = ""  # failed primary model, if the fallback applied
+    allowed_by_config: bool = False  # would block, but every category is log-only
 
     def to_audit_dict(self) -> dict:
         """Flat dict for audit log persistence."""
@@ -199,6 +228,8 @@ class GuardDecision:
         }
         if self.fallback_from:
             out["fallback_from"] = self.fallback_from
+        if self.allowed_by_config:
+            out["allowed_by_config"] = True
         return out
 
 
@@ -220,6 +251,30 @@ def _is_blocked(safety: str, categories: tuple[str, ...], block_set: frozenset[s
     if safety != "Unsafe":
         return False
     return bool(set(categories) & block_set)
+
+
+def _apply_log_only(
+    stage: str,
+    safety: str,
+    categories: tuple[str, ...],
+    block_set: frozenset[str],
+    log_only: frozenset[str],
+) -> tuple[bool, bool]:
+    """Return (blocked, allowed_by_config).
+
+    A blocking verdict passes only if ALL its categories are log-only; one
+    further category keeps the block. Logs category names, never any text.
+    """
+    if not _is_blocked(safety, categories, block_set):
+        return False, False
+    if not all(c.lower() in log_only for c in categories):
+        return True, False
+    logger.warning(
+        "Guard-%s: allowed by configuration (GUARD_LOG_ONLY_CATEGORIES): %s",
+        stage.capitalize(),
+        ", ".join(categories),
+    )
+    return False, True
 
 
 async def _guard_request(
@@ -272,6 +327,7 @@ async def check_safety_pre(
     model: str = "Qwen3Guard-Gen-0.6B",
     timeout_s: float = GUARD_PRE_TIMEOUT_DEFAULT_S,
     fail_open: bool = True,
+    log_only: frozenset[str] = frozenset(),
 ) -> GuardDecision:
     """Pre-LLM filter: user input against Qwen3Guard-Gen-0.6B.
 
@@ -296,7 +352,7 @@ async def check_safety_pre(
     elapsed = (time.perf_counter() - started) * 1000
     _record_guard_outcome("pre", model, "ok", elapsed)
     safety, cats = _parse_guard_output(text)
-    blocked = _is_blocked(safety, cats, PRE_BLOCK_CATEGORIES)
+    blocked, allowed = _apply_log_only("pre", safety, cats, PRE_BLOCK_CATEGORIES, log_only)
     return GuardDecision(
         safety=safety,
         categories=cats,
@@ -304,6 +360,7 @@ async def check_safety_pre(
         reason=f"{safety}/{','.join(cats) or 'None'}",
         latency_ms=elapsed,
         model=model,
+        allowed_by_config=allowed,
     )
 
 
@@ -318,6 +375,7 @@ async def check_safety_post(
     fail_open: bool = True,
     fallback_model: str | None = GUARD_POST_FALLBACK_MODEL_DEFAULT,
     fallback_timeout_s: float = GUARD_POST_FALLBACK_TIMEOUT_DEFAULT_S,
+    log_only: frozenset[str] = frozenset(),
 ) -> GuardDecision:
     """Post-LLM filter: LLM output against Qwen3Guard-Gen-8B, fallback Gen-0.6B.
 
@@ -384,7 +442,7 @@ async def check_safety_post(
 
     elapsed = (time.perf_counter() - started) * 1000
     safety, cats = _parse_guard_output(text)
-    blocked = _is_blocked(safety, cats, POST_BLOCK_CATEGORIES)
+    blocked, allowed = _apply_log_only("post", safety, cats, POST_BLOCK_CATEGORIES, log_only)
     return GuardDecision(
         safety=safety,
         categories=cats,
@@ -393,6 +451,7 @@ async def check_safety_post(
         latency_ms=elapsed,
         model=used_model,
         fallback_from=fallback_from,
+        allowed_by_config=allowed,
     )
 
 
@@ -403,11 +462,13 @@ __all__ = [
     "GUARD_POST_TIMEOUT_DEFAULT_S",
     "GUARD_PRE_TIMEOUT_DEFAULT_S",
     "GuardDecision",
+    "KNOWN_CATEGORIES",
     "PRE_BLOCK_CATEGORIES",
     "POST_BLOCK_CATEGORIES",
     "SAFE_FALLBACK_TEXT",
     "check_safety_post",
     "check_safety_pre",
     "guard_outcome_counts",
+    "parse_log_only_categories",
     "render_guard_metrics",
 ]
